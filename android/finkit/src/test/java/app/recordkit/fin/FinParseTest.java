@@ -73,6 +73,7 @@ public class FinParseTest {
         assertFalse(FinParse.fromMoneyApp("com.kakao.talk", "가족방"));
         assertTrue(FinParse.fromMoneyApp("com.samsung.android.messaging", "1588-0000"));
         assertFalse(FinParse.fromMoneyApp("com.samsung.android.messaging", "김영희"));
+        assertTrue(FinParse.fromMoneyApp("com.samsung.android.messaging", "가나카드"));   // 주소록에 저장한 카드사 번호(2026-12-23)
         assertFalse(FinParse.fromMoneyApp("com.instagram.android", "인스타"));
     }
 }

@@ -93,18 +93,24 @@ final class Updater {
     static void askNotifications(Activity a) {
         if (a.isFinishing()) return;
         AlertDialog old = notifDialog == null ? null : notifDialog.get();
-        if (notificationsOn(a)) { // 그새 켰으면(처음 허용 창에서 「허용」 등) 안내 창을 닫는다
+        SharedPreferences p = a.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        boolean on = notificationsOn(a);
+        // 「기록할까요?」 칸만 꺼진 것도 알린다(2026-12-23). 일부러 끈 것일 수 있어 한 번만
+        boolean muted = on && app.recordkit.fin.FinNotice.askMuted(a);
+        if (on && !muted) p.edit().remove("mutedTold").apply();
+        if (on && (!muted || p.getBoolean("mutedTold", false))) { // 그새 켰으면(처음 허용 창에서 「허용」 등) 안내 창을 닫는다
             if (old != null && old.isShowing()) try { old.dismiss(); } catch (Exception ignored) {}
             return;
         }
         if (old != null && old.isShowing()) return;
-        SharedPreferences p = a.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         long now = System.currentTimeMillis();
-        if (now - p.getLong("notifAskedAt", 0) < 600_000) return; // 「나중에」·설정에서 그냥 돌아온 뒤 10분은 또 묻지 않게
+        if (muted) p.edit().putBoolean("mutedTold", true).apply();
+        else if (now - p.getLong("notifAskedAt", 0) < 600_000) return; // 「나중에」·설정에서 그냥 돌아온 뒤 10분은 또 묻지 않게
         p.edit().putLong("notifAskedAt", now).apply();
         AlertDialog d = new AlertDialog.Builder(a)
                 .setTitle("알림이 꺼져 있어요")
-                .setMessage("새 버전이 나오면 알림으로 알려 드려요.\n다음 화면에서 알림을 켜 주세요.")
+                .setMessage(muted ? "「기록할까요?」 알림이 꺼져 있어서 은행·카드 알림이 와도 못 물어요.\n다음 화면에서 켜 주세요. 일부러 끈 것이면 「나중에」를 눌러 주세요."
+                        : "「기록할까요?」와 새 버전을 알림으로 알려 드려요.\n다음 화면에서 알림을 켜 주세요.")
                 .setPositiveButton("켜러 가기", (x, w) -> {
                     // 아직 다시 물을 수 있으면 허용 창, 아니면 이 앱의 알림 설정 화면
                     if (Build.VERSION.SDK_INT >= 33 && a.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -143,7 +149,7 @@ final class Updater {
         synchronized (LOCK) {
             try {
                 Net.Result r = Net.get("/app/version.json?t=" + System.currentTimeMillis());
-                if (r.status != 200) return;
+                if (r.status != 200) { if (retry) tellFail(ctx, "새 버전 정보를 못 받았어요"); return; }
                 JSONObject v = new JSONObject(r.body);
                 int code = v.optInt("versionCode", 0);
                 if (code <= BuildConfig.VERSION_CODE) return;
@@ -163,13 +169,20 @@ final class Updater {
                     notify(ctx, TITLE, TEXT, openApp(ctx));
                     return;
                 }
-                File apk = download(ctx, Net.BASE + v.optString("apk", "/app/faith-budget.apk"));
-                if (apk == null || !v.optString("sha256").equalsIgnoreCase(sha256(apk))) return; // 받다 끊기면 다음에
+                // 주소 끝에 버전을 붙인다: 막 올린 뒤 10분쯤은 옛 파일이 와서 지문이 안 맞던 일을 막는다
+                File apk = download(ctx, Net.BASE + v.optString("apk", "/app/faith-budget.apk") + "?v=" + code);
+                if (apk == null || !v.optString("sha256").equalsIgnoreCase(sha256(apk))) { tellFail(ctx, "새 버전을 다 받지 못했어요"); return; }
                 install(ctx, apk);
-            } catch (Exception ignored) {
-                // 인터넷이 안 되면 다음 확인 때
+            } catch (Exception e) {
+                if (retry) tellFail(ctx, "새 버전을 받다가 끊겼어요");
             }
         }
+    }
+
+    // 「업데이트」를 눌렀는데 아무 일도 안 일어난 것처럼 보이지 않게(2026-12-23). 앱을 다시 열면 「업데이트」 창이 한 번 더 뜬다
+    private static void tellFail(Context ctx, String why) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("asked").remove("askedAt").apply();
+        notify(ctx, "업데이트하지 못했어요", why + ". 인터넷을 확인하고 앱을 다시 열어 「업데이트」를 눌러 주세요", openApp(ctx));
     }
 
     private static File download(Context ctx, String url) throws Exception {

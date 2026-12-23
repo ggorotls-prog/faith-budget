@@ -29,9 +29,9 @@ public final class FinParse {
         if (pkg == null) return false;
         String p = pkg.toLowerCase(Locale.ROOT);
         String t = title == null ? "" : title.trim();
-        // 문자: 저장 안 된 번호(대표번호)에서 온 것만. 아는 사람이 보낸 「5만원 입금했어」는 안 본다
+        // 문자: 저장 안 된 번호(대표번호)나 「○○카드·은행」으로 저장한 번호에서 온 것만. 아는 사람이 보낸 「5만원 입금했어」는 안 본다
         if (p.equals("com.samsung.android.messaging") || p.equals("com.google.android.apps.messaging"))
-            return SMS_SENDER.matcher(t).matches();
+            return SMS_SENDER.matcher(t).matches() || TALK_SENDER.matcher(t).find();
         // 카톡: 카카오페이·카드사·은행 알림톡만(대화방은 안 본다)
         if (p.equals("com.kakao.talk")) return TALK_SENDER.matcher(t).find();
         if (p.equals("com.android.shell")) return true;   // 가상 폰 시험(adb로 띄운 알림)

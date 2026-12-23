@@ -23,6 +23,13 @@ public abstract class FinScreen extends Activity {
 
     protected WebView web;
 
+    // 인터넷이 없어 사이트를 못 열면 영어 오류 화면 대신 우리말 안내와 「다시 열기」(2026-12-23). 두 창이 같이 쓴다
+    static void showOffline(WebView v, String url) {
+        v.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><body style='font:17px sans-serif;background:#f6f5f1;color:#1f1f1d;text-align:center;padding:48px 20px'>"
+                + "<p>인터넷이 안 돼서 못 열었어요.<br>적은 기록은 그대로 있어요.</p><p><a href='" + url.replace("&", "&amp;").replace("'", "%27")
+                + "' style='display:inline-block;background:#1f6f54;color:#fff;text-decoration:none;border-radius:10px;padding:13px 28px;font-weight:700'>다시 열기</a></p>", "text/html", "utf-8", null);
+    }
+
     /** 사이트가 다 열렸을 때(라이프 RPG는 여기서 자동 로그인) */
     protected void onPageReady() {}
 
@@ -67,8 +74,20 @@ public abstract class FinScreen extends Activity {
                 return true;
             }
 
+            private boolean bad;   // 못 연 화면에는 로그인 넣기(onPageReady)를 하지 않는다
+
             @Override
-            public void onPageFinished(WebView view, String url) { onPageReady(); }
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) { bad = false; }
+
+            @Override
+            public void onPageFinished(WebView view, String url) { if (!bad && url != null && url.startsWith(BASE)) onPageReady(); }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest req, android.webkit.WebResourceError err) {
+                if (!req.isForMainFrame()) return;
+                bad = true;
+                showOffline(view, BASE);
+            }
 
             // 폰이 메모리가 모자라 화면을 끊어도 앱이 같이 꺼지지 않게 다시 연다
             @Override
@@ -90,6 +109,7 @@ public abstract class FinScreen extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        FinNotice.check(getApplicationContext());
         if (web != null) web.evaluateJavascript("window.refresh&&window.refresh()", null);
     }
 

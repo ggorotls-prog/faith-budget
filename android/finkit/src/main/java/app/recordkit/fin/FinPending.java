@@ -20,6 +20,16 @@ public final class FinPending {
         try { return new JSONArray(sp(c).getString(key, "[]")); } catch (Exception e) { return new JSONArray(); }
     }
 
+    /** 이 알림을 처음 보나. 은행 앱이 같은 알림을 다시 띄우거나, 끊겼다 붙어 밀린 알림을 다시 훑을 때 두 번 묻지 않게(2026-12-23). 글자 대신 짧은 숫자만 둔다 */
+    static synchronized boolean firstTime(Context c, String what) {
+        String mark = "|" + Integer.toHexString(what.hashCode()) + "." + what.length() + "|", seen = sp(c).getString("seen", "");
+        if (seen.contains(mark)) return false;
+        seen += mark;
+        while (seen.length() > 1200) seen = seen.substring(seen.indexOf("||") + 1);
+        sp(c).edit().putString("seen", seen).apply();
+        return true;
+    }
+
     /** 새 건을 넣는다. 2분 안에 같은 금액이 이미 왔으면(기록했든 안 했든) 넣지 않고 null */
     public static synchronized JSONObject add(Context c, FinParse.Hit h, long when, boolean card) {
         try {

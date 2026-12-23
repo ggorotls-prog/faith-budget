@@ -25,7 +25,8 @@ public class UpdateJob extends JobService {
     @Override
     public boolean onStartJob(JobParameters params) {
         new Thread(() -> {
-            Updater.notifyIfNew(getApplicationContext());
+            try { Updater.notifyIfNew(getApplicationContext()); } catch (Exception ignored) {}
+            app.recordkit.fin.FinNotice.check(getApplicationContext()); // 은행·카드 알림 읽기가 멈췄으면 알림(2026-12-23)
             jobFinished(params, false);
         }).start();
         return true;

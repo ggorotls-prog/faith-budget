@@ -22,6 +22,28 @@ import java.util.Locale;
 public class FinAsk extends BroadcastReceiver {
     static final String SKIP = "app.recordkit.fin.SKIP";
     static final String CH = "fin_ask";
+    private static final String CH_STOP = "fin_ask_stopped";
+
+    // 알림 읽기가 꺼졌거나 멈췄을 때. 누르면 알림 읽기 설정 화면
+    static void stopped(Context c, String title, String text) {
+        try {
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            nm.createNotificationChannel(new NotificationChannel(CH_STOP, "알림 읽기가 멈췄을 때", NotificationManager.IMPORTANCE_DEFAULT));
+            PendingIntent tap = PendingIntent.getActivity(c, 0, new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            nm.notify(CH_STOP, 1, new Notification.Builder(c, CH_STOP).setSmallIcon(R.drawable.fin_ic_ask).setContentTitle(title).setContentText(text)
+                    .setStyle(new Notification.BigTextStyle().bigText(text)).setContentIntent(tap).setAutoCancel(true).build());
+        } catch (Exception ignored) {}
+    }
+
+    static void clearStopped(Context c) {
+        try { c.getSystemService(NotificationManager.class).cancel(CH_STOP, 1); } catch (Exception ignored) {}
+    }
+
+    static boolean muted(Context c) {
+        NotificationChannel ch = c.getSystemService(NotificationManager.class).getNotificationChannel(CH);
+        return ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE;
+    }
 
     static void show(Context c, JSONObject it) {
         try {

@@ -301,7 +301,7 @@ const TITHE=['근로소득','미지정공급','사업소득'];   // 기록 뒤 �
 const store={get(){try{return localStorage.getItem('fin_session')}catch(e){return null}},set(t){try{localStorage.setItem('fin_session',t)}catch(e){}},del(){try{localStorage.removeItem('fin_session');localStorage.removeItem('fin_token');localStorage.removeItem('fin_cache')}catch(e){}}};
 let token=store.get(),me=null;
 
-const st={kind:'지출',date:today(),amount:'',busy:false,month:today().slice(0,7)+'-01',data:null,open:{},book:null,fxOpen:null,more:false};
+const st={kind:'지출',date:today(),day:today(),amount:'',busy:false,month:today().slice(0,7)+'-01',data:null,open:{},book:null,fxOpen:null,more:false};
 // 빠른 기록 창(위젯·One hand): ?quick=1&kind=수입. 저장하면 앱 창이 닫힌다 (2026-11-03 룡: 위젯 필수, One hand는 만들어 두기)
 const Q=new URLSearchParams(location.search);const QUICK=Q.get('quick')==='1';
 if(QUICK){document.body.classList.add('quick');document.documentElement.classList.add('quick');if(Q.get('kind')==='수입')st.kind='수입'}
@@ -319,14 +319,29 @@ const isLC=i=>!!i&&i.area==='오레진'&&i.middle==='수당';
 const lcTax=net=>{const g=Math.round(net/0.967);return{gross:g,tax:g-net}};
 
 async function rpc(fn,args){
-  const r=await fetch(API+fn,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:token,...args})});
-  const t=await r.text();
+  let r,t;const who=token,ac=new AbortController(),tm=setTimeout(()=>ac.abort(),20000);   // 답이 안 오면 20초 뒤 끊는다(저장 버튼이 멈춘 채 남지 않게, 2026-12-23)
+  try{r=await fetch(API+fn,{method:'POST',signal:ac.signal,headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:token,...args})});t=await r.text()}
+  catch(e){console.error(e);const x=new Error('인터넷이 끊겼어요. 연결을 보고 다시 눌러 주세요.');x.net=true;throw x}finally{clearTimeout(tm)}
   if(!r.ok){let m=t;try{m=JSON.parse(t).message}catch(e){}
-    if(m==='auth'){logout();throw new Error('다시 로그인해 주세요.')}
+    if(m==='auth'){if(who===token)logout();throw new Error('다시 로그인해 주세요.')}
     throw new Error(m)}
   return t?JSON.parse(t):null;
 }
-async function load(){await loadAll();render()}
+async function load(){await loadAll();if(st.data)render()}
+// 저장은 됐는데 새로 받기만 실패했을 때: 저장 실패로 말하지 않는다(다시 적어 두 줄이 되던 일, 2026-12-23)
+async function reload(){try{await loadAll()}catch(e){console.error(e)}if(st.data)render()}
+/* 기록 한 줄 보내기(2026-12-23). p_source = 그 기록의 표: 답을 못 받아 다시 보내도 서버가 한 줄만 남긴다.
+   보낸 것은 새로 받기 전에도 화면에 바로 넣는다 */
+const newKey=()=>'once:'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2));
+async function addEntry(a){
+  const id=await rpc('fin_add',a),d=F.qd[a.p_book];
+  if(d&&a.p_date.slice(0,7)===st.month.slice(0,7)){
+    d.entries=d.entries.filter(e=>e.id!==id);
+    d.entries.unshift({id,date:a.p_date,item_id:a.p_item,amount:a.p_amount,memo:a.p_memo||'',by:me&&me.name,fund:a.p_fund||null,card:a.p_card||null});
+    const fx=(d.fixed||[]).find(f=>a.p_source==='fixed:'+f.id+':'+st.month.slice(0,7));if(fx)fx.paid=id}
+  return id;
+}
+const undo=id=>['취소',async()=>{await rpc('fin_delete',{p_id:id,p_restore:false});Object.values(F.qd).forEach(d=>{d.entries=d.entries.filter(e=>e.id!==id);(d.fixed||[]).forEach(f=>{if(f.paid===id)f.paid=null})});await reload();toast('취소했습니다',[],1500)}];
 const items=()=>st.data.items;
 const item=id=>items().find(i=>i.id===id);
 const label=i=>i.detail||i.middle;
@@ -349,18 +364,25 @@ const NO_SCOPE='기록하려면 관리자에게 「기록 권한(결제권)을 �
    지출|수입 → 금액 → 영역(결제권 있는 것만: 가정·청소·포멘토·그린주의·오레진·기업 공통) → 항목 → 메모 → 저장 */
 const F={bk:null,area:null,path:[],item:null,qd:{}};
 // 두 장부의 항목을 다 들고 있는다(영역이 장부를 가른다). 내역·손익은 위 가정|기업 토글의 장부(st.data)
+// 늦게 온 옛 답과 다른 달 답은 버린다. 달은 새 달 것을 다 받은 뒤에 바뀐다(2026-12-23: 화면은 1월인데 내용은 12월이던 일)
 async function loadAll(){
-  const bs=me.books||[];const rs=await Promise.all(bs.map(b=>rpc('fin_load',{p_month:st.month,p_book:b.id})));   // 두 장부를 한꺼번에
+  const bs=me.books||[],m=st.want||st.month,n=loadAll.n=(loadAll.n||0)+1,who=token;
+  let rs;try{rs=await Promise.all(bs.map(b=>loadBook(m,b.id)))}   // 두 장부를 한꺼번에
+  catch(e){if(st.want===m)st.want=null;throw e}
+  if(who!==token||n<(loadAll.ok||0)||m!==(st.want||st.month))return;
+  loadAll.ok=n;st.month=m;st.want=null;F.qd={};
   bs.forEach((b,k)=>F.qd[b.id]=rs[k]);
   if(st.month===today().slice(0,7)+'-01')cacheSet();
   st.data=F.qd[st.book]||Object.values(F.qd)[0];
 }
+// 숨긴 항목에 남은 그달 기록도 이름·합계에 들어가게 같이 든다(off = 새로 고를 때는 안 보임)
+const loadBook=(m,b)=>rpc('fin_load',{p_month:m,p_book:b}).then(d=>{(d.old_items||[]).forEach(i=>d.items.push({...i,off:true}));return d});
 const bookName=id=>((me.books||[]).find(b=>b.id===id)||{}).name||'';
 // 내 영역: scopes(book, area) → 이름. 가정 장부는 「가정」, 기업 area ''는 「기업 공통」
 // 그 밖의 장부(라이프 RPG로 가입한 사람의 「○○ 장부」)는 area ''를 장부 이름으로 부른다(2026-11-17)
 const scopes=()=>(me.scopes||[]).map(s=>{const bn=bookName(s.book);return{book:s.book,area:s.area,name:bn==='가정'?'가정':bn==='기업'?(s.area||'기업 공통'):(s.area||bn)}});
 const scopeOf=name=>scopes().find(s=>s.name===name);
-const itemsOf=sc=>((F.qd[sc.book]||{}).items||[]).filter(i=>i.kind===st.kind&&(i.area||'')===sc.area);
+const itemsOf=sc=>((F.qd[sc.book]||{}).items||[]).filter(i=>!i.off&&i.kind===st.kind&&(i.area||'')===sc.area);
 const itemName=i=>isWeek(i)?'식비':(i.detail?i.middle+' · '+i.detail:i.middle);
 const bigBtn=(attr,text,cls='')=>`<button class="${cls}" ${attr}>${esc(text)}</button>`;
 /* 입력 순서 (2026-11-06 룡): 수입|지출 → 금액 → 가정|기업
@@ -369,7 +391,7 @@ const bigBtn=(attr,text,cls='')=>`<button class="${cls}" ${attr}>${esc(text)}</b
 const LV=['bucket','middle','detail'];
 const myBooks=()=>[...new Set(scopes().map(s=>bookName(s.book)))].filter(b=>scopes().some(s=>bookName(s.book)===b&&itemsOf(s).length));
 const coScopes=(bk=F.bk||'기업')=>scopes().filter(s=>bookName(s.book)===bk&&itemsOf(s).length);
-function startFlow(){if(F.pid){st.date=today();renderDate()}F.pid=null;F.last=null;F.card=null;F.cardHint=0;F.fund=undefined;F.bk=null;F.bkAuto=false;F.area=null;F.areaAuto=false;F.path=[];F.item=null;st.amount='';$('#memo').value='';renderFlow()}
+function startFlow(){if(F.pid){st.date=today();renderDate()}F.pid=null;F.req=null;F.last=null;F.card=null;F.cardHint=0;F.fund=undefined;F.bk=null;F.bkAuto=false;F.area=null;F.areaAuto=false;F.path=[];F.item=null;F.amtOk=false;st.amount='';$('#memo').value='';renderFlow()}
 // 지금 자리에서 고를 것: {lv, opts} 또는 항목이 정해지면 F.item을 채운다
 function resolve(){
   // 위젯은 가정|기업을 늘 묻고, 앱은 위쪽 가정|기업 버튼에서 고른 장부를 그대로 쓴다(2026-11-06 룡)
@@ -391,7 +413,8 @@ function resolve(){
     return{lv,opts,c};
   }
 }
-const stepOf=()=>{if(!st.amount)return 'amount';if(F.item)return 'memo';const r=resolve();if(F.item)return 'memo';if(!F.bk)return 'book';if(!myBooks().includes(F.bk))return 'nobook';if(!F.area)return 'area';return r?'pick':'none'};
+// 「다음」을 누르기 전에는 금액 화면에 머문다(2026-12-23: 누르는 중에 새 정보가 도착하면 「5」만 들고 다음 화면으로 넘어가던 일)
+const stepOf=()=>{if(!st.amount||!F.amtOk)return 'amount';if(F.item)return 'memo';const r=resolve();if(F.item)return 'memo';if(!F.bk)return 'book';if(!myBooks().includes(F.bk))return 'nobook';if(!F.area)return 'area';return r?'pick':'none'};
 function renderAmount(){const a=$('#amt');a.textContent=won(st.amount||0);a.classList.toggle('zero',!st.amount)}
 function renderDate(){
   const d=new Date(st.date+'T00:00');
@@ -400,9 +423,9 @@ function renderDate(){
 }
 function setKind(k){
   // 알림에서 온 건이면 수입↔지출만 바꾸고 금액·메모·지난 항목은 둔다(2026-11-17: 알림이 종류를 잘못 읽었을 때)
-  const keep=F.pid?{a:st.amount,m:$('#memo').value,pid:F.pid,last:F.last}:null;
+  const keep=F.pid?{a:st.amount,m:$('#memo').value,pid:F.pid,last:F.last,d:st.date,h:F.card||F.cardHint}:null;
   st.kind=k;$('#k-out').classList.toggle('on',k==='지출');$('#k-in').classList.toggle('on',k==='수입');startFlow();
-  if(keep){st.amount=keep.a;$('#memo').value=keep.m;F.pid=keep.pid;F.last=keep.last;renderFlow()}
+  if(keep){st.amount=keep.a;F.amtOk=true;$('#memo').value=keep.m;F.pid=keep.pid;F.last=keep.last;st.date=keep.d;F.cardHint=keep.h;renderDate();renderFlow()}
 }
 function renderFlow(){
   if(!st.data)return;
@@ -444,7 +467,7 @@ const AP=QUICK&&window.Android&&Android.pending?Android:null;
 const pendList=()=>{try{return AP?JSON.parse(AP.pending()||'[]'):[]}catch(e){return[]}};
 function pendApply(p){
   st.kind=p.kind==='수입'?'수입':'지출';$('#k-out').classList.toggle('on',st.kind==='지출');$('#k-in').classList.toggle('on',st.kind==='수입');
-  startFlow();st.amount=String(p.amount);$('#memo').value=p.name||'';F.pid=String(p.id);if(p.card)F.cardHint=1;
+  startFlow();st.amount=String(p.amount);F.amtOk=true;$('#memo').value=p.name||'';F.pid=String(p.id);if(p.card)F.cardHint=1;
   // 날짜 = 알림이 온 날(2026-11-17 룡: 여는 날이 아니라). 기록에는 날짜만 남는다
   const t=new Date(Number(p.t));if(p.t&&!isNaN(t))st.date=ymd(t);renderDate();
   renderFlow();
@@ -529,7 +552,7 @@ function cardDlg(){
 function renderCardPick(show){
   const el=$('#cardPick');const on=show&&F.item&&F.bk==='가정'&&st.kind==='지출';
   if(!on){el.innerHTML='';return}
-  if(F.cardHint){F.card=F.card||1;F.cardHint=0}
+  if(F.cardHint){F.card=F.card||F.cardHint;F.cardHint=0}
   el.innerHTML=`<div class="row" style="padding:0 12px 8px"><button class="chip${F.card?' fav':''}" data-cd="${F.card?'':'1'}">💳 카드로 냄</button>${F.card?CARD_M.map(n=>`<button class="chip${F.card===n?' fav':''}" data-cd="${n}">${n===1?'일시불':n+'개월'}</button>`).join(''):''}</div>`;
 }
 $('#cardPick').onclick=e=>{const b=e.target.closest('[data-cd]');if(!b)return;F.card=Number(b.dataset.cd)||null;renderCardPick(true)};
@@ -548,7 +571,7 @@ $('#back').onclick=()=>{
   if(F.path.length)F.path.pop();
   else if(F.bk!=='가정'&&F.area&&!F.areaAuto){F.area=null}
   else if(F.bk&&!F.bkAuto){F.bk=null;F.area=null}
-  else{F.bk=null;F.area=null;st.amount=''}
+  else{F.bk=null;F.area=null;st.amount='';F.amtOk=false}
   // 고른 칸이 하나도 안 남았는데 다시 저절로 같은 자리로 오면 한 칸 더 뒤로
   renderFlow();
 };
@@ -560,7 +583,7 @@ function press(k){
 }
 $('#keys').innerHTML=['1','2','3','C','4','5','6','지움','7','8','9','00','0','000'].map(k=>`<button type="button" class="${k==='C'||k==='지움'?'sm':''}" data-k="${k}"${k==='000'?' style="grid-column:span 3"':''}>${k}</button>`).join('');
 $('#keys').onclick=e=>{const k=e.target.dataset.k;if(k)press(k)};
-$('#nextBtn').onclick=()=>{if(!st.amount){const a=$('#amt');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');toast('금액을 눌러 주세요',[],1500);return}renderFlow()};
+$('#nextBtn').onclick=()=>{if(!st.amount){const a=$('#amt');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');toast('금액을 눌러 주세요',[],1500);return}F.amtOk=true;renderFlow()};
 $('#k-out').onclick=()=>setKind('지출');$('#k-in').onclick=()=>setKind('수입');
 $('#date').onchange=e=>{if(e.target.value){st.date=e.target.value;renderDate();if(F.item&&isWeek(F.item))F.item=null,F.path=F.path.slice(0,2);renderFlow()}};
 $('#saveBtn').onclick=save;
@@ -568,16 +591,16 @@ $('#fundPick').onclick=e=>{const b=e.target.closest('[data-fund]');if(!b)return;
 $('#memo').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();save()}};
 async function save(){
   const i=F.item,sc=scopeOf(F.area);if(!i||!sc||st.busy)return;
-  st.busy=true;
+  st.busy=true;$('#saveBtn').disabled=true;$('#saveBtn').textContent='저장 중…';
   const amount=Number(st.amount),memo=$('#memo').value.trim(),date=st.date,book=sc.book,pid=F.pid,card=F.bk==='가정'&&i.kind==='지출'&&F.card||null;
   try{
-    const id=await rpc('fin_add',{p_date:date,p_item:i.id,p_amount:amount,p_memo:memo,p_book:book,p_fund:fundsOf(i).some(f=>f.id===F.fund)?F.fund:null,p_card:card});
+    const id=await addEntry({p_date:date,p_item:i.id,p_amount:amount,p_memo:memo,p_book:book,p_source:pid?'once:p'+pid:F.req=F.req||newKey(),p_fund:fundsOf(i).some(f=>f.id===F.fund)?F.fund:null,p_card:card});
     if(pid&&AP)AP.pendingDone(pid);   // 은행 알림에서 온 건이면 「안 적은 것」에서 치운다
     if(pid){st.date=today();renderDate()}   // 알림 날짜는 그 건에만
-    const acts=[['취소',async()=>{await rpc('fin_delete',{p_id:id,p_restore:false});await loadAll();render();toast('취소했습니다',[],1500)}]];
+    const acts=[undo(id)];
     if(i.kind==='수입'&&TITHE.includes(i.middle)){
       const t=Math.ceil(amount/10),ti=(F.qd[book].items||[]).find(x=>x.middle==='십일조(10%)');
-      if(ti)acts.unshift([`십일조 ${t.toLocaleString('ko-KR')}원도 기록`,async()=>{await rpc('fin_add',{p_date:date,p_item:ti.id,p_amount:t,p_memo:'',p_book:book});await loadAll();render();toast('십일조도 기록했습니다',[],1500)}]);
+      if(ti)acts.unshift([`십일조 ${t.toLocaleString('ko-KR')}원도 기록`,async()=>{const id2=await addEntry({p_date:date,p_item:ti.id,p_amount:t,p_memo:'',p_book:book,p_source:'once:t'+id});await reload();toast('십일조도 기록했습니다',[undo(id2)],4000)}]);
     }
     const lc=isLC(i)?lcTax(amount):null;
     /* 기업 매출·수당이 들어오면 꼭 넣을 것을 바로 보여 준다(2026-11-10 룡). 막지 않는다: 창은 그대로 닫히고, 다 넣을 때까지 첫 화면 「넣을 것」에 남는다 */
@@ -585,11 +608,13 @@ async function save(){
     const must=co&&i.middle==='매출'?`꼭 넣기 → 부가세 칸 ${won(Math.floor(amount/11))} · 십일조 예비비 ${won(Math.floor(amount/11))}`:co&&i.middle==='수당'?`꼭 넣기 → 십일조 예비비 ${won(Math.floor(amount/10))}`:'';
     toast(`${F.area} ${itemName(i)} ${won(amount)} 기록`+(card?(card>1?` · 💳 ${card}개월`:' · 💳 카드'):'')+(lc?` · 세전 ${won(lc.gross)}, 뗀 세금 3.3% ${won(lc.tax)}`:'')+(must?' · '+must:''),acts,acts.length>1||lc||must?9000:4000);
     startFlow();
-    await loadAll();render();
-    if(QUICK){if(!pendList().length)setTimeout(closeQuick,acts.length>1||must?6000:1000)}else show(st.back||(PC?'dash':'list'));   // 빠른 창은 저장하면 닫힌다
-  }catch(e){fail(e)}
-  st.busy=false;
+    await reload();if(!token)return;
+    if(QUICK){if(!pendList().length)st.closeT=setTimeout(closeQuick,acts.length>1||must?6000:1000)}else show(st.back||(PC?'dash':'list'));   // 빠른 창은 저장하면 닫힌다
+  }catch(e){if(e.net)toast('인터넷이 끊겨 저장됐는지 몰라요. 그대로 「저장」을 다시 누르세요. 두 번 적히지 않아요.',[],10000);else fail(e)}
+  finally{st.busy=false;$('#saveBtn').disabled=false;$('#saveBtn').textContent='저장'}
 }
+// 저장한 뒤 「취소」나 다음 금액을 누르는 중에는 빠른 창이 저절로 닫히지 않게(2026-12-23)
+if(QUICK)document.addEventListener('pointerdown',()=>clearTimeout(st.closeT),true);
 
 /* 사역비·교육비·빚(2026-11-06 룡: 시트 「사역비&교육비&빚」 탭 그대로). 줄마다 납부처·마감·시작 금액·잔액·이달 계획.
    기록할 때 어느 줄인지 고르면 그 줄 잔액이 줄고, 이달 계획의 합이 그 항목 예산이 된다 */
@@ -603,7 +628,7 @@ function fundsHtml(){
 }
 function editFund(id){
   const d=st.data,f=id?(d.funds||[]).find(x=>x.id===id):null;
-  const its=d.items.filter(i=>i.kind==='지출');
+  const its=d.items.filter(i=>i.kind==='지출'&&(!i.off||f&&i.id===f.item_id));
   const pre=f?f.item_id:(its.find(i=>i.middle===(isCo()?'빚갚기':'사역비'))||its[0]||{}).id;
   const num=v=>v?Number(v).toLocaleString('ko-KR'):'';
   $('#form').innerHTML=`<label>구분 (항목)<select id="fd-i">${its.map(i=>`<option value="${i.id}"${i.id===pre?' selected':''}>${esc(i.detail?i.middle+' · '+i.detail:i.middle)}</option>`).join('')}</select></label>
@@ -635,6 +660,7 @@ function fxAmount(f,d){
 }
 const fixedOf=d=>d?(d.fixed||[]).map(f=>({...f,amt:fxAmount(f,d),bk:bkId(d.book)})).sort((a,b)=>(a.day||99)-(b.day||99)):[];
 const fixedList=()=>fixedOf(st.data);
+const dueDay=f=>Math.min(f.day||1,new Date(Number(st.month.slice(0,4)),Number(st.month.slice(5,7)),0).getDate());   // 31일로 정한 것은 짧은 달엔 말일(2026-12-23)
 const dayNow=()=>Number(today().slice(8));
 const fxRow=f=>`<div class="fr${f.paid?' ok':''}"><button class="fn" data-fe="${f.id}" data-bk="${f.bk}"><span>${esc(f.name)}</span><em>${f.tag?f.tag+' · ':''}${f.day?'매달 '+f.day+'일':'날짜 없음'}${f.account?' · 🏦 어디로':''}</em></button><b>${f.amt?won(f.amt):'<em>낼 때 금액</em>'}</b>${f.paid?'<em>냈음</em>':`<button data-f="${f.id}" data-bk="${f.bk}">냈어요</button>`}</div>`;
 function fixedHtml(){
@@ -662,14 +688,14 @@ function giveHtml(){
 }
 function payGive(id){
   const x=giveList().find(v=>v.i.id===id);if(!x)return;
-  $('#form').innerHTML=`<label>${esc(x.i.middle)} 드린 금액 (남은 것 ${won(x.left)})<input id="f-p" inputmode="numeric" value="${x.left}"></label>
+  const key=newKey();$('#form').innerHTML=`<label>${esc(x.i.middle)} 드린 금액 (남은 것 ${won(x.left)})<input id="f-p" inputmode="numeric" value="${x.left}"></label>
    <div class="btns"><button type="button" id="f-c">닫기</button><button class="ok">드렸어요</button></div>`;
   $('#f-c').onclick=closeDlg;
-  $('#form').onsubmit=async e=>{e.preventDefault();const v=Number($('#f-p').value.replace(/\D/g,''));if(!v||st.busy)return;closeDlg();st.busy=true;
+  $('#form').onsubmit=async e=>{e.preventDefault();const v=Number($('#f-p').value.replace(/\D/g,''));if(!v||st.busy)return;st.busy=true;
     try{const cur=st.month.slice(0,7)===today().slice(0,7);const last=ymd(new Date(Number(st.month.slice(0,4)),Number(st.month.slice(5,7)),0));
-      const eid=await rpc('fin_add',{p_date:cur?today():last,p_item:id,p_amount:v,p_memo:'',p_book:st.book});
-      toast(`${x.i.middle} ${won(v)} 기록`,[['취소',async()=>{await rpc('fin_delete',{p_id:eid,p_restore:false});await loadAll();render();toast('취소했습니다',[],1500)}]],4000);
-      await loadAll();render()}catch(x2){fail(x2)}
+      const eid=await addEntry({p_date:cur?today():last,p_item:id,p_amount:v,p_memo:'',p_book:st.book,p_source:key});closeDlg();
+      toast(`${x.i.middle} ${won(v)} 기록`,[undo(eid)],4000);
+      await reload()}catch(x2){fail(x2)}
     st.busy=false};
   $('#dlg').classList.add('on');setTimeout(()=>$('#f-p').select(),50);
 }
@@ -695,21 +721,21 @@ function setHtml(){
 }
 function putSet(k){
   const x=setList().find(v=>v.k===k);if(!x)return;
-  $('#form').innerHTML=`<label>${esc(x.memo)}에 넣은 금액 (남은 것 ${won(x.left)})<input id="f-p" inputmode="numeric" value="${x.left}"></label>
+  const key=newKey();$('#form').innerHTML=`<label>${esc(x.memo)}에 넣은 금액 (남은 것 ${won(x.left)})<input id="f-p" inputmode="numeric" value="${x.left}"></label>
    <div class="btns"><button type="button" id="f-c">닫기</button><button class="ok">넣었어요</button></div>`;
   $('#f-c').onclick=closeDlg;
-  $('#form').onsubmit=async e=>{e.preventDefault();const v=Number($('#f-p').value.replace(/\D/g,''));if(!v||st.busy)return;closeDlg();st.busy=true;
+  $('#form').onsubmit=async e=>{e.preventDefault();const v=Number($('#f-p').value.replace(/\D/g,''));if(!v||st.busy)return;st.busy=true;
     try{const cur=st.month.slice(0,7)===today().slice(0,7);const last=ymd(new Date(Number(st.month.slice(0,4)),Number(st.month.slice(5,7)),0));
-      const eid=await rpc('fin_add',{p_date:cur?today():last,p_item:x.i.id,p_amount:v,p_memo:x.memo,p_book:st.book});
-      toast(`${x.memo} ${won(v)} 넣음`,[['취소',async()=>{await rpc('fin_delete',{p_id:eid,p_restore:false});await loadAll();render();toast('취소했습니다',[],1500)}]],4000);
-      await loadAll();render()}catch(x2){fail(x2)}
+      const eid=await addEntry({p_date:cur?today():last,p_item:x.i.id,p_amount:v,p_memo:x.memo,p_book:st.book,p_source:key});closeDlg();
+      toast(`${x.memo} ${won(v)} 넣음`,[undo(eid)],4000);
+      await reload()}catch(x2){fail(x2)}
     st.busy=false};
   $('#dlg').classList.add('on');setTimeout(()=>$('#f-p').select(),50);
 }
 // 첫 화면(내역 위): 날짜를 정했고 그날이 지났는데 안 낸 것. 지금 고른 장부 것만(2026-11-06 룡). 이번 달일 때만
 function dueHtml(){
   if(st.month.slice(0,7)!==today().slice(0,7))return '';
-  const due=fixedOf(st.data).filter(f=>f.day&&f.day<=dayNow()&&!f.paid);
+  const due=fixedOf(st.data).filter(f=>f.day&&dueDay(f)<=dayNow()&&!f.paid);
   if(!due.length)return '';
   return `<div class="fx due"><h4><span>📌 낼 날 된 것 ${due.length}건</span><small>${won(due.reduce((s,f)=>s+f.amt,0))}</small></h4>${due.map(fxRow).join('')}</div>`;
 }
@@ -727,17 +753,17 @@ async function payFixed(bk,id,amount){
   }
   st.busy=true;
   try{
-    const date=st.month.slice(0,7)===today().slice(0,7)?today():st.month.slice(0,8)+pad(f.day||1);   // 이번 달이면 오늘, 지난달이면 납부일
-    const eid=await rpc('fin_add',{p_date:date,p_item:f.item_id,p_amount:amount,p_memo:f.name,p_book:bk,p_source:'fixed:'+f.id+':'+st.month.slice(0,7)});
-    toast(`${f.name} ${won(amount)} 기록`,[['취소',async()=>{await rpc('fin_delete',{p_id:eid,p_restore:false});await loadAll();render();toast('취소했습니다',[],1500)}]],4000);
-    await loadAll();render();
-  }catch(x){fail(x)}
+    const date=st.month.slice(0,7)===today().slice(0,7)?today():st.month.slice(0,8)+pad(dueDay(f));   // 이번 달이면 오늘, 지난달이면 납부일
+    const eid=await addEntry({p_date:date,p_item:f.item_id,p_amount:amount,p_memo:f.name,p_book:bk,p_source:'fixed:'+f.id+':'+st.month.slice(0,7)});
+    toast(`${f.name} ${won(amount)} 기록`,[undo(eid)],4000);
+    await reload();
+  }catch(x){fail(x);if(!x.net&&token)await reload()}   // 다른 기기에서 이미 낸 것이면 「냈음」으로 바뀌게
   st.busy=false;
 }
 // 고정비 보기·고치기·추가·지우기. 위에 「어디로 내나」를 크게, 복사 버튼
 function editFixed(bk,id){
   const d=F.qd[bk]||st.data,f=id?fixedOf(d).find(x=>x.id===id):null;
-  const its=d.items.filter(i=>i.kind==='지출');   // 고정비 설정은 장부 구성원 누구나(냈어요 기록만 영역 권한, 2026-11-06 룡)
+  const its=d.items.filter(i=>i.kind==='지출'&&(!i.off||f&&i.id===f.item_id));   // 고정비 설정은 장부 구성원 누구나(냈어요 기록만 영역 권한, 2026-11-06 룡)
   const can=true;
   const groups={};its.forEach(i=>{const k=i.area||i.bucket;(groups[k]=groups[k]||[]).push(i)});
   $('#form').innerHTML=(f&&f.account?`<div class="acc"><small>어디로 내나</small><span id="accTxt">${esc(f.account)}</span><button type="button" id="f-cp">복사</button></div>`:'')+
@@ -775,7 +801,7 @@ function fxClick(e){
 function renderMonth(){
   const [y,m]=st.month.split('-').map(Number);
   document.querySelectorAll('[data-m]').forEach(el=>{el.innerHTML=`<button data-d="-1" aria-label="이전 달">‹</button><span>${y}년 ${m}월</span><button data-d="1" aria-label="다음 달">›</button>`;
-    el.onclick=async e=>{const d=Number(e.target.dataset.d);if(!d)return;const n=new Date(y,m-1+d,1);st.month=ymd(n);await load()}});
+    el.onclick=async e=>{const d=Number(e.target.dataset.d);if(!d)return;const [wy,wm]=(st.want||st.month).split('-').map(Number);st.want=ymd(new Date(wy,wm-1+d,1));try{await load()}catch(x){if(token)fail(x,'불러오지 못했어요.')}}});
 }
 
 /* 내역 */
@@ -796,7 +822,7 @@ $('#list').onclick=e=>{if(e.target.closest('[data-card]')){cardDlg();return}if(f
 function closeDlg(){$('#dlg').classList.remove('on')}
 $('#dlg').onclick=e=>{if(e.target.id==='dlg')closeDlg()};
 function editEntry(en){
-  const groups={};items().forEach(i=>{const k=i.kind+' · '+(i.area||i.bucket);(groups[k]=groups[k]||[]).push(i)});
+  const groups={};items().filter(i=>!i.off||i.id===en.item_id).forEach(i=>{const k=i.kind+' · '+(i.area||i.bucket);(groups[k]=groups[k]||[]).push(i)});
   $('#form').innerHTML=`<label>금액<input id="f-a" inputmode="numeric" value="${en.amount}"></label>
    <label>날짜<input id="f-d" type="date" value="${en.date}"></label>
    <label>항목<select id="f-i">${Object.entries(groups).map(([k,a])=>`<optgroup label="${esc(k)}">${a.map(i=>`<option value="${i.id}"${i.id===en.item_id?' selected':''}>${esc(i.detail?i.middle+' · '+i.detail:i.middle)}</option>`).join('')}</optgroup>`).join('')}</select></label>
@@ -804,14 +830,15 @@ function editEntry(en){
    ${!cardBook()||(item(en.item_id)||{}).kind!=='지출'?'':`<label>결제<select id="f-k"><option value="">계좌·체크</option>${CARD_M.concat(CARD_M.includes(en.card)||!en.card?[]:[en.card]).map(n=>`<option value="${n}"${en.card===n?' selected':''}>💳 카드 ${n===1?'일시불':n+'개월'}</option>`).join('')}</select></label>`}
    <div class="btns"><button type="button" class="del" id="f-x">지우기</button><button type="button" id="f-c">닫기</button><button class="ok">저장</button></div>`;
   $('#f-c').onclick=closeDlg;
-  $('#f-x').onclick=async()=>{closeDlg();await rpc('fin_delete',{p_id:en.id,p_restore:false});await load();
-    toast('지웠습니다',[['되돌리기',async()=>{await rpc('fin_delete',{p_id:en.id,p_restore:true});await load()}]])};
+  $('#f-x').onclick=async()=>{try{await rpc('fin_delete',{p_id:en.id,p_restore:false})}catch(x){fail(x,'지우지 못했어요.');return}closeDlg();await reload();
+    toast('지웠습니다',[['되돌리기',async()=>{await rpc('fin_delete',{p_id:en.id,p_restore:true});await reload()}]])};
   $('#form').onsubmit=async e=>{e.preventDefault();const a=Number($('#f-a').value.replace(/\D/g,''));if(!a){toast('금액을 확인해 주세요',[],1500);return}
-    await rpc('fin_update',{p_id:en.id,p_date:$('#f-d').value,p_item:$('#f-i').value,p_amount:a,p_memo:$('#f-m').value});
+    if(!$('#f-d').value){toast('날짜를 골라 주세요',[],1500);return}
+    try{await rpc('fin_update',{p_id:en.id,p_date:$('#f-d').value,p_item:$('#f-i').value,p_amount:a,p_memo:$('#f-m').value})}catch(x){fail(x);return}
     // 카드 표시: 지출 항목일 때만 남긴다(수입 항목으로 바꾸면 뗀다)
     const out=(item($('#f-i').value)||{}).kind==='지출',k=!out?null:$('#f-k')?Number($('#f-k').value)||null:en.card||null;
-    try{if(k!==(en.card||null))await rpc('fin_entry_card',{p_id:en.id,p_card:k})}catch(x){fail(x)}
-    closeDlg();await load();toast('고쳤습니다',[],1500)};
+    try{if(k!==(en.card||null))await rpc('fin_entry_card',{p_id:en.id,p_card:k})}catch(x){fail(x);return}
+    closeDlg();await reload();toast('고쳤습니다',[],1500)};
   $('#dlg').classList.add('on');
 }
 
@@ -819,6 +846,7 @@ function editEntry(en){
 // 십일조·봉헌물·이웃 나눔 예산의 기준 = 비율 항목을 뺀 모든 지출 예산 합(시트 예산안 G8 수식과 같음, 사역비·교육비·빚은 이달 계획 합)
 const baseOf=d=>d.items.filter(i=>i.kind==='지출'&&!i.rate).reduce((t,i)=>t+budgetOf(i,0,d),0);
 function budgetOf(i,base,d=st.data){
+  if(i.off)return 0;   // 숨긴 항목: 지난 기록만 세고 예산은 없다
   const fs=(d.funds||[]).filter(f=>f.item_id===i.id);if(fs.length)return fs.reduce((t,f)=>t+Number(f.monthly||0),0);   // 사역비·교육비·빚: 이달 계획의 합(시트와 같음)
   if(i.rate){const r=Number(i.rate);return Math.round(base/0.87*(r<1?r:r/100)/100)*100}
   return Number(d.budgets[i.id]||0);
@@ -939,7 +967,7 @@ function editBudget(i){
   $('#form').innerHTML=`<label>${esc(i.detail||i.middle)} 예산 (${Number(st.month.slice(5,7))}월)<input id="f-b" inputmode="numeric" value="${st.data.budgets[i.id]||0}"></label>
    <div class="btns"><button type="button" id="f-c">닫기</button><button class="ok">저장</button></div>`;
   $('#f-c').onclick=closeDlg;
-  $('#form').onsubmit=async e=>{e.preventDefault();await rpc('fin_set_budget',{p_month:st.month,p_item:i.id,p_amount:Number($('#f-b').value.replace(/\D/g,''))||0,p_book:st.book});closeDlg();await load()};
+  $('#form').onsubmit=async e=>{e.preventDefault();try{await rpc('fin_set_budget',{p_month:st.month,p_item:i.id,p_amount:Number($('#f-b').value.replace(/\D/g,''))||0,p_book:st.book})}catch(x){fail(x);return}closeDlg();await reload()};
   $('#dlg').classList.add('on');
 }
 
@@ -949,7 +977,7 @@ const monthsBack=(m,n)=>{const [y,mm]=m.split('-').map(Number);return [...Array(
 async function histOf(book,m){
   const k=book+'|'+m;
   if(m===st.month&&F.qd[book])return F.hist[k]=F.qd[book];
-  if(!F.hist[k])F.hist[k]=await rpc('fin_load',{p_month:m,p_book:book});
+  if(!F.hist[k])F.hist[k]=await loadBook(m,book);
   return F.hist[k];
 }
 // 한 달 숫자: 가정은 이월 뺀 수입·지출, 기업은 매출·비용(오레진 수당 포함)
@@ -1050,18 +1078,25 @@ function show(v,back){
   renderAlert();
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
 }
-const openRec=k=>{setKind(k);show('rec')};
+/* 앱을 켜 둔 채 자정을 넘기면(2026-12-23): 어제로 남아 있던 기록 날짜와 달을 오늘로. 적는 중이면 건드리지 않고, 일부러 고른 다른 날짜도 그대로 둔다 */
+function rollDay(){const t=today(),was=st.day;if(t===was||st.view==='rec'&&st.amount)return;st.day=t;
+  if(st.date===was){st.date=t;renderDate()}
+  if((st.want||st.month).slice(0,7)===was.slice(0,7)&&was.slice(0,7)!==t.slice(0,7))st.want=t.slice(0,7)+'-01'}
+const openRec=k=>{rollDay();setKind(k);show('rec')};
 const closeRec=()=>{startFlow();show(st.back||(PC?'dash':'list'))};
 $('#fabIn').onclick=()=>openRec('수입');$('#fabOut').onclick=()=>openRec('지출');$('#recClose').onclick=closeRec;
 $('#nav').onclick=e=>{if(e.target.dataset.v)show(e.target.dataset.v)};
 window.addEventListener('unhandledrejection',e=>toast(errText(e.reason,'문제가 생겼어요.'),[],6000));
 
-(async()=>{
-  $('#msg').hidden=true;
-  if(!token){renderAuth();return}
-  try{await enter()}
-  catch(e){if(token){$('#msg').hidden=false;$('#msg').textContent=errText(e,'열지 못했어요.')}}
-})();
+// 못 열었으면 「다시 열기」 버튼을 준다. 앱으로 돌아왔을 때도 저절로 다시 해 본다(2026-12-23)
+async function start(){
+  if(start.on)return;start.on=true;$('#msg').hidden=true;
+  try{if(!token)renderAuth();else await enter()}
+  catch(e){if(token){$('#msg').hidden=false;$('#msg').innerHTML=`<p>${esc(errText(e,'열지 못했어요.'))}</p><button class="main-btn" id="again" style="max-width:240px">다시 열기</button>`;$('#again').onclick=start}}
+  finally{start.on=false}
+}
+const BORN=Date.now();
+start();
 /* 빠르게 열기(2026-11-06 룡: 위젯이 뻑뻑함): 지난번 받은 계정·이번 달 장부를 폰에 두었다가 바로 그리고,
    새 것은 뒤에서 받아 바꾼다. 같은 로그인·같은 달일 때만 쓴다 */
 function cacheSet(){try{localStorage.setItem('fin_cache',JSON.stringify({tok:token,month:st.month,me,qd:F.qd}))}catch(x){}}
@@ -1078,12 +1113,14 @@ function setup(){
 async function enter(){
   const c=cacheGet();let shown=false;
   if(c){me=c.me;F.qd=c.qd;setup();shown=true}
-  try{const m=await rpc('fin_me',{});me=m;await loadAll()}catch(e){if(!shown)throw e;if(me&&!token)return;toast('새 정보를 못 받았어요. 지난번 것으로 보여요',[],3000);return}
+  try{const m=await rpc('fin_me',{});me=m;await loadAll()}catch(e){if(!token)return;if(!shown)throw e;toast('새 정보를 못 받았어요. 지난번 것으로 보여요',[],3000);return}
   if(!shown)setup();else{renderBooks();render()}
   if(me.must_change_pw)forcePw();
 }
 function logout(){
   token=null;me=null;st.data=null;store.del();
+  F.qd={};F.hist={};F.pid=null;F.last=null;F.item=null;IM.list=null;IM.edit=null;st.book=null;st.want=null;st.amount='';st.view=null;st.back=null;viewTrail.length=0;$('#memo').value='';
+  clearTimeout(st.closeT);closeDlg();$('#toast').classList.remove('on');['#list','#bud','#dash','#flow','#crumb','#form','#imView','#alert','#books','#myName','#amName'].forEach(x=>$(x).innerHTML='');
   $('#barTop').hidden=true;$('#nav').hidden=true;$('#fab').hidden=true;$('#alert').hidden=true;$('#amBg').hidden=true;unforcePw();
   document.querySelectorAll('main').forEach(m=>m.classList.remove('on'));
   renderAuth();
@@ -1222,7 +1259,7 @@ $('#pwBack').onclick=()=>amView('set');
 // 앱에서만: 내 은행·카드 앱 알림 켜기 창(폰 기능). 빠른 기록 창은 위 「🔔 켜기」 줄이 같은 창을 연다
 if(window.AndroidFin&&AndroidFin.noticeSetup){$('#amNotice').hidden=false;$('#amNotice').onclick=()=>AndroidFin.noticeSetup()}
 $('#amPw').onclick=()=>{$('#pwForm').reset();$('#pwErr').textContent='';amView('pw')};
-$('#amOut').onclick=async()=>{await rpc('fin_logout_all',{}).catch(()=>{});logout()};
+$('#amOut').onclick=async()=>{try{await rpc('fin_logout_all',{})}catch(e){if(token)fail(e,'로그아웃하지 못했어요.');return}logout()};
 $('#pwForm').onsubmit=async e=>{
   e.preventDefault();$('#pwErr').textContent='';
   if($('#pwNew').value!==$('#pwNew2').value){$('#pwErr').textContent='새 비밀번호 두 칸이 서로 달라요.';return}
@@ -1234,7 +1271,14 @@ $('#pwForm').onsubmit=async e=>{
   }catch(x){$('#pwErr').textContent=errText(x,'바꾸지 못했어요.')}finally{btn.disabled=false}
 };
 // 앱을 다시 열 때 최신으로
-window.refresh=()=>{if(st.data&&!st.busy)loadAll().then(render).catch(()=>{})};
+window.refresh=async()=>{
+  if(!token||st.busy||start.on)return;if(!st.data){start();return}
+  const was=st.day;rollDay();
+  try{await load()}catch(e){st.day=was;if(token)toast('새 정보를 못 받았어요. 지난번 것으로 보여요',[],3000);return}
+  // 앱을 며칠 켜 두면 옛 화면이 그대로 남는다: 12시간이 지났고 아무것도 안 하는 중이면 화면째 새로 연다
+  if(!QUICK&&Date.now()-BORN>12*3600e3&&st.view!=='rec'&&$('#amBg').hidden&&!$('#dlg').classList.contains('on'))location.reload();
+};
+if(!IN_APP)document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.refresh()});
 </script>
 </body>
 </html>

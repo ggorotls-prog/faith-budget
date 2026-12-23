@@ -58,8 +58,30 @@ public abstract class FinQuick extends Activity {
                 return true;
             }
 
+            private boolean bad;   // 못 연 화면에는 로그인 넣기(onPageReady)를 하지 않는다
+
             @Override
-            public void onPageFinished(WebView view, String url) { onPageReady(); }
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) { bad = false; }
+
+            @Override
+            public void onPageFinished(WebView view, String url) { if (!bad && url != null && url.startsWith(FinScreen.BASE)) onPageReady(); }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest req, android.webkit.WebResourceError err) {
+                if (!req.isForMainFrame()) return;
+                bad = true;
+                FinScreen.showOffline(view, req.getUrl().toString());
+            }
+
+            // 폰이 메모리가 모자라 화면을 끊으면 앱까지 꺼지지 않게 이 창만 닫는다
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                root.removeView(view);
+                view.destroy();
+                web = null;
+                finish();
+                return true;
+            }
         });
 
         String kind = getIntent().getStringExtra(EXTRA_KIND);
@@ -75,6 +97,7 @@ public abstract class FinQuick extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        FinNotice.check(getApplicationContext());
         if (web != null) web.evaluateJavascript("window.renderPend&&renderPend()", null);
     }
 
