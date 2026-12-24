@@ -173,6 +173,13 @@ a.main-btn{display:block;text-align:center;text-decoration:none}
 .fnote button{color:var(--main);font-weight:700;text-decoration:underline;padding:4px}
 .fnote{margin:8px 2px;font-size:14px;color:var(--sub)}
 .vw{margin:8px 0}.vw button{flex:1}
+body:not(.pc) .vw button{padding:7px 4px}
+.bmenu{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.bmenu button{display:flex;width:100%;align-items:center;gap:8px;padding:14px 12px;text-align:left;font-weight:700}
+.bmenu button+button{border-top:1px solid var(--line)}
+.bmenu small{margin-left:auto;font-size:13px;font-weight:500;color:var(--sub);text-align:right}.bmenu i{font-style:normal;color:var(--sub)}
+.bback{color:var(--main);font-weight:700;padding:10px 12px 10px 2px}
+#form label.chk{display:flex;align-items:center;gap:10px;padding:8px 0}#form label.chk input{width:22px;height:22px;margin:0;flex:none}
 .fm .fin{margin:3px 4px;width:calc(100% - 8px);min-height:32px;border-radius:8px;background:var(--main);color:#fff;font-weight:700;font-size:13px}
 .fnone{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;text-align:left;border:1px dashed #b5bbb6;border-radius:10px;padding:8px 10px;font-size:13px;margin-top:10px}
 .fnone b{color:var(--main);white-space:nowrap}
@@ -815,14 +822,31 @@ async function payFixed(bk,id,amount){
   }catch(x){fail(x);if(!x.net&&token)await reload()}   // 다른 기기에서 이미 낸 것이면 「냈음」으로 바뀌게
   st.busy=false;
 }
-// 예산안 실지출 칸의 「완료」: 한 번 확인하고 그 금액을 지출로 적는다(2026-12-24 아내 요청). 이달 금액이 다르면 여기서 고친다
+// 예산안 실지출 칸의 「완료」: 한 번 확인하고 그 금액을 지출로 적는다(2026-12-24 아내 요청). 이달 금액이 다르면 여기서 고친다.
+// 띄울지는 항목을 눌러 고른다(i.done). 고른 적이 없으면 고정 지출 목록에 있는 것만. 사역비·빚은 그 칸에서 잔액이 줄어야 하므로 안 띄운다
+const canDone=i=>!i.off&&!(st.data.funds||[]).some(f=>f.item_id===i.id);
+const doneOn=i=>canDone(i)&&(i.done==null?(st.data.fixed||[]).some(f=>f.item_id===i.id):i.done);
+// 이 항목에서 아직 안 낸 것. 고정 지출 목록에 없으면 이달 예산 금액으로
+function finOf(i){
+  const l=fixedList().filter(f=>f.item_id===i.id),f=l.find(x=>!x.paid);
+  if(l.length&&!f)return null;
+  const amt=f&&f.amt||budgetOf(i,baseOf(st.data));
+  return amt||i.done?{id:i.id,fx:f,amt,name:f?f.name:i.detail?i.middle+' · '+i.detail:i.middle}:null;
+}
 function finFixed(id){
-  const f=fixedList().find(x=>x.id===id);if(!f||f.paid)return;const bk=f.bk;
+  const i=item(id),f=i&&finOf(i);if(!f)return;const bk=st.book,month=st.month.slice(0,7);
   $('#form').innerHTML=`<b>${esc(f.name)}</b><p style="margin:4px 0">이 금액을 지출로 적을까요?</p>
-   <label>나간 금액<input id="f-p" inputmode="numeric" value="${n0(f.amt)}"></label>
+   <label>나간 금액<input id="f-p" inputmode="numeric" value="${f.amt?n0(f.amt):''}"></label>
    <div class="btns"><button type="button" id="f-c">닫기</button><button class="ok">완료</button></div>`;
   $('#f-c').onclick=closeDlg;
-  $('#form').onsubmit=e=>{e.preventDefault();const v=money($('#f-p').value);if(!v||st.busy)return;closeDlg();payFixed.ok=true;payFixed(bk,id,v).finally(()=>payFixed.ok=false)};
+  $('#form').onsubmit=async e=>{e.preventDefault();const v=money($('#f-p').value);if(!v||st.busy)return;closeDlg();
+    if(f.fx){payFixed.ok=true;payFixed(bk,f.fx.id,v).finally(()=>payFixed.ok=false);return}
+    st.busy=true;
+    try{const last=new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).getDate();
+      const eid=await addEntry({p_date:month===today().slice(0,7)?today():month+'-'+pad(last),p_item:id,p_amount:v,p_memo:'',p_book:bk,p_source:'fixed:'+id+':'+month});   // 두 사람이 같이 눌러도 한 번만 적힌다
+      toast(`${f.name} ${won(v)} 기록`,[undo(eid)],4000);await reload();
+    }catch(x){fail(x);if(!x.net&&token)await reload()}
+    st.busy=false};
   $('#dlg').classList.add('on');
 }
 // 고정비 보기·고치기·추가·지우기. 위에 「어디로 내나」를 크게, 복사 버튼
@@ -1000,6 +1024,9 @@ const n0=v=>v?Number(v).toLocaleString('ko-KR'):'-';
 const whyNo=i=>i.off?'숨긴 항목이라 예산을 적을 수 없어요':i.rate?'이 예산은 다른 항목 예산에 맞춰 자동으로 계산돼요. 여기서는 고칠 수 없어요':(st.data.funds||[]).some(f=>f.item_id===i.id)?'이 예산은 「사역비·교육비·빚」 칸의 「이달 계획」을 모두 더한 금액이에요. 바꾸려면 그 칸에서 고쳐 주세요':'';
 try{st.byPrio={0:false,1:true}[localStorage.getItem('fin_view')]}catch(e){}   // 고른 적이 없으면 순위를 정한 장부만 우선순위별로 연다
 st.pn=0;
+// 폰은 한 화면에 하나씩(2026-12-24 룡 「너무 많아」): sum 한눈에 · list 표 · inc 수입 · fix 고정 지출 · fund 사역비·빚. PC는 한 장에 다 편다
+st.sec=st.byPrio===undefined?'sum':'list';
+const goSec=s=>{st.sec=s;renderBudget();$('#bud').scrollTop=0};
 function renderBudget(){
   $('#v-bud').classList.toggle('form',!isCo());
   if(isCo()){renderProfit();return}
@@ -1011,9 +1038,9 @@ function renderBudget(){
   const plan=sumB(it),spent=sumA(it);
   const num=(v,attr,cls='')=>`<td><button class="nb ${cls}" ${attr}>${n0(v)}</button></td>`;
   const row=(name,tag,b,a,ids,attr,bAttr,cls='',fx=null)=>`<tr class="${cls}"><th><button class="nm" ${attr}><span>${esc(name)}</span>${tag}</button></th>${has?num(b,bAttr):''}${fx?`<td><button class="fin" data-fin="${fx.id}" aria-label="${esc(name)} 완료">완료</button></td>`:num(a,`data-rec="${ids}"`,has&&a>b?'neg':'')}</tr>`;
-  // 매달 금액이 정해진 고정 지출은 실지출 칸에 「완료」(2026-12-24 아내 요청). 이미 적은 돈이 있거나 냈으면 금액이 보인다
-  const fixes=st.month.slice(0,7)<=today().slice(0,7)?fixedList().filter(f=>!f.paid&&f.amt>0):[];
-  const fxOf=i=>!i.off&&!act[i.id]&&canRec(i.area||'')&&fixes.find(f=>f.item_id===i.id)||null;
+  // 「완료」를 켠 항목은 실지출 칸에 버튼(2026-12-24 아내 요청·룡 「항목을 눌렀을 때 설정」). 이미 적은 돈이 있으면 금액이 보인다
+  const past=st.month.slice(0,7)<=today().slice(0,7);
+  const fxOf=i=>past&&!act[i.id]&&canRec(i.area||'')&&doneOn(i)?finOf(i):null;
   // 묶지 않은 쪽이 꼬리표가 된다
   const tagOf=l=>P?`<span class="tg">${esc(l[0].bucket.replace('십일조&',''))}</span>`:[...new Set(l.map(i=>i.prio||0))].sort().map(prioTag).join('');
   const cols=P?[1,2,3,4].map(n=>({tab:PRIO_TAB[n],head:PRIO_HEAD[n],l:it.filter(i=>i.prio===n)})):[...new Set(it.map(i=>i.bucket))].map(bk=>({tab:bk,head:bk+(GOAL[bk]?` (${GOAL[bk]}%)`:''),l:it.filter(i=>i.bucket===bk)}));
@@ -1038,24 +1065,36 @@ function renderBudget(){
   const top=[cell('이월된 여윳돈',carryId?`<button data-rec="${carryId}">${n0(carry)}</button>`:n0(carry)),cell('예상 지출',n0(plan)),cell('믿음으로<br>구할 금액',n0(plan-income-carry)),cell('잔액',n0(left),left<0?'neg':''),cell('월 총 수입',n0(income)),cell('실 지출',n0(spent))];
   let h=`<div class="ftop${has?'':' few'}"><div class="tt">믿음의 예산안</div>${(PC&&has?[0,1,2,3,4,5]:has?[0,1,4,5,2,3]:[0,5,4,3]).map(k=>top[k]).join('')}</div>`;
   if(!has)h+=`<p class="fnote">${mon()}월은 아직 예산안이 없어요. 쓴 돈만 보여요 <button id="newBud">예산 적기</button></p>`+(spent?`<button class="main-btn" id="mkBud">${mon()}월에 쓴 대로 ${mon()%12+1}월 예산안 만들기</button>`:'');
-  h+=`<div class="seg vw"><button data-pv="0" class="${P?'':'on'}">분류별</button><button data-pv="1" class="${P?'on':''}">우선순위별</button></div>`;
-  const none=P?it.filter(i=>!i.prio&&(!i.off||act[i.id])):[];
-  if(!PC)h+=`<div class="ftabs"><button data-go="-1" aria-label="앞 칸">‹</button>${cols.map((c,k)=>`<button data-pi="${k}" class="c${k%4+1}${k===st.pn?' on':''}">${esc(c.tab)}</button>`).join('')}<button data-go="1" aria-label="다음 칸">›</button></div>`;
-  h+=`<div class="fgrid">${PC?cols.map(panel).join(''):panel(cols[st.pn],st.pn)}
-    <table class="fm inc"><thead><tr class="hd"><th>수 입</th><td>${n0(income)}</td></tr></thead><tbody>${inc.map(i=>`<tr><th><button class="nm" data-rec="${i.id}"><span>${esc(itemName(i))}</span></button></th>${num(act[i.id]||0,`data-rec="${i.id}"`)}</tr>`).join('')}</tbody></table></div>`;
-  if(none.length)h+=`<button class="fnone" ${canRec()?'id="npick"':'disabled'}><span>순위를 안 정한 항목 ${none.length}개 (쓴 돈 ${won(sumA(none))})</span>${canRec()?'<b>순위 정하기</b>':''}</button>`;
-  $('#bud').innerHTML=h+fixedHtml()+fundsHtml();
+  const none=it.filter(i=>!i.prio&&(!i.off||act[i.id]));
+  const incT=`<table class="fm inc"><thead><tr class="hd"><th>수 입</th><td>${n0(income)}</td></tr></thead><tbody>${inc.map(i=>`<tr><th><button class="nm" data-rec="${i.id}"><span>${esc(itemName(i))}</span></button></th>${num(act[i.id]||0,`data-rec="${i.id}"`)}</tr>`).join('')}</tbody></table>`;
+  if(PC){
+    h+=`<div class="seg vw"><button data-pv="0" class="${P?'':'on'}">분류별</button><button data-pv="1" class="${P?'on':''}">우선순위별</button></div>`;
+    h+=`<div class="fgrid">${cols.map(panel).join('')}${incT}</div>`;
+    if(P&&none.length)h+=`<button class="fnone" ${canRec()?'id="npick"':'disabled'}><span>순위를 안 정한 항목 ${none.length}개 (쓴 돈 ${won(sumA(none))})</span>${canRec()?'<b>순위 정하기</b>':''}</button>`;
+    $('#bud').innerHTML=h+fixedHtml()+fundsHtml();return}
+  if(st.sec==='inc'||st.sec==='fix'||st.sec==='fund'){
+    if(st.sec==='fix')st.fxOpen=true;else if(st.sec==='fund')st.fdOpen=true;
+    $('#bud').innerHTML=`<button class="bback" data-sec="sum">‹ 한눈에</button>`+(st.sec==='inc'?incT:st.sec==='fix'?fixedHtml():fundsHtml());return}
+  const sum=st.sec==='sum',seg=`<div class="seg vw"><button data-sec="sum" class="${sum?'on':''}">한눈에</button><button data-pv="0" class="${!sum&&!P?'on':''}">분류별</button><button data-pv="1" class="${!sum&&P?'on':''}">우선순위별</button></div>`;
+  if(sum){
+    const fx=fixedList(),fs=d.funds||[],go=(s,t,v)=>`<button ${s}><span>${t}</span><small>${v}</small><i>›</i></button>`;
+    h=seg+h+`<div class="bmenu">${go('data-sec="inc"','수입',won(income))}${go('data-sec="fix"','이번 달 고정 지출',`${fx.length}건 중 ${fx.filter(f=>f.paid).length}건 냄`)}${go('data-sec="fund"','사역비·교육비·빚','잔액 '+won(fs.reduce((t,f)=>t+Number(f.balance),0)))}${none.length&&canRec()?go('id="npick"','순위를 안 정한 항목',none.length+'개'):''}</div>`;
+  }else h=seg+(has?'':`<p class="fnote">${mon()}월은 아직 예산안이 없어요 <button id="newBud">예산 적기</button></p>`)+
+    `<div class="ftabs"><button data-go="-1" aria-label="앞 칸">‹</button>${cols.map((c,k)=>`<button data-pi="${k}" class="c${k%4+1}${k===st.pn?' on':''}">${esc(c.tab)}</button>`).join('')}<button data-go="1" aria-label="다음 칸">›</button></div><div class="fgrid">${panel(cols[st.pn],st.pn)}</div>`;
+  $('#bud').innerHTML=h;
 }
 $('#bud').onclick=e=>{
+  const sc=e.target.closest('[data-sec]');if(sc){goSec(sc.dataset.sec);return}
+  if(!PC&&!isCo()&&e.target.closest('[data-t],[data-fd]'))return;   // 폰 가정은 그 화면에 그것뿐이라 접지 않는다
   if(e.target.closest('[data-t]')){st.fxOpen=!st.fxOpen;renderBudget();return}
   if(e.target.closest('[data-fd]')){st.fdOpen=!st.fdOpen;renderBudget();return}
   const b=e.target.closest('button');if(!b)return;
   if(fxClick(e))return;
   const d=b.dataset;
   if(b.id==='mkBud'){makeBudget(b);return}
-  if(b.id==='newBud'){st.mkB=st.book+st.month;renderBudget();return}
+  if(b.id==='newBud'){st.mkB=st.book+st.month;goSec('list');return}
   if(b.id==='npick'){pickPrio();return}
-  if(d.pv){st.byPrio=d.pv==='1';st.pn=0;try{localStorage.setItem('fin_view',d.pv)}catch(x){}renderBudget();return}
+  if(d.pv){st.byPrio=d.pv==='1';st.pn=0;try{localStorage.setItem('fin_view',d.pv)}catch(x){}goSec('list');return}
   if(d.pi){st.pn=Number(d.pi);renderBudget();return}
   if(d.go){const n=document.querySelectorAll('#bud [data-pi]').length;st.pn=(st.pn+Number(d.go)+n)%n;renderBudget();return}
   if(d.o){st.open[d.o]=!st.open[d.o];renderBudget();return}
@@ -1068,7 +1107,7 @@ $('#bud').onclick=e=>{
 // 예산 칸을 누르면 그 자리에서 고친다. 다른 곳을 누르거나 완료를 누르면 저장
 function editCell(b,i){
   const why=whyNo(i),fs=(st.data.funds||[]).filter(f=>f.item_id===i.id);
-  if(why){if(fs.length===1&&!i.off)editFund(fs[0].id);else{toast(why,[],3500);if(fs.length){st.fdOpen=true;renderBudget();const x=$('#bud .fx.fd');if(x)x.scrollIntoView({behavior:'smooth',block:'center'})}}return}
+  if(why){if(fs.length===1&&!i.off)editFund(fs[0].id);else{toast(why,[],3500);if(fs.length){st.fdOpen=true;if(!PC)st.sec='fund';renderBudget();const x=$('#bud .fx.fd');if(x)x.scrollIntoView({behavior:'smooth',block:'center'})}}return}
   const td=b.parentNode,month=st.month,book=st.book,old=Number(st.data.budgets[i.id]||0);
   td.innerHTML=`<input class="ci" data-at="${book+month}" inputmode="numeric" enterkeyhint="done" aria-label="${esc(i.detail||i.middle)} 예산" value="${old||''}">`;
   const x=td.firstChild;let done=false;x.focus();x.select();
@@ -1149,13 +1188,15 @@ function editBudget(i){
   const old=Number(st.data.budgets[i.id]||0),month=st.month,book=st.book;   // 창을 연 때의 달·장부에 저장한다
   $('#form').innerHTML=`<b>${esc(i.detail?i.middle+' · '+i.detail:i.middle)}</b>${no?`<p style="margin:0;font-size:14px;color:var(--sub)">${no}</p>`:`<label>${Number(st.month.slice(5,7))}월 예산<input id="f-b" inputmode="numeric" value="${old}"></label>`}
    <label>우선순위 (바꾸면 다른 달도 같이 바뀌어요)<select id="f-pr">${PRIO.map((n,k)=>`<option value="${k}"${k===(i.prio||0)?' selected':''}>${n}</option>`).join('')}</select></label>
+   ${canDone(i)?`<label class="chk"><input type="checkbox" id="f-dn"${doneOn(i)?' checked':''}>실지출 칸에 「완료」 버튼 띄우기</label>`:''}
    <div class="btns"><button type="button" id="f-c">닫기</button><button class="ok">저장</button></div>`;
-  $('#f-c').onclick=closeDlg;
+  $('#f-c').onclick=closeDlg;const dn0=doneOn(i);
   $('#form').onsubmit=async e=>{e.preventDefault();if(st.busy)return;st.busy=true;
-    const pr=Number($('#f-pr').value),v=no?old:money($('#f-b').value);
+    const dn=$('#f-dn')?$('#f-dn').checked:dn0,pr=Number($('#f-pr').value),v=no?old:money($('#f-b').value);
     try{await BQ.p;if(v!==old)await rpc('fin_set_budget',{p_month:month,p_item:i.id,p_amount:v,p_book:book});
       if(pr!==(i.prio||0)){await rpc('fin_item_prio',{p_book:book,p_id:i.id,p_prio:pr||null});F.hist={}}
-    }catch(x){st.busy=false;fail(x);if(v!==old)await reload();return}
+      if(dn!==dn0)await rpc('fin_item_done',{p_book:book,p_id:i.id,p_on:dn});
+    }catch(x){st.busy=false;fail(x);await reload();return}
     st.busy=false;closeDlg();await reload()};
   $('#dlg').classList.add('on');
 }
@@ -1435,6 +1476,7 @@ window.appBack=()=>{
     if(QUICK)return false;
     closeRec();return true;
   }
+  if(st.view==='bud'&&!PC&&!isCo()&&['inc','fix','fund'].includes(st.sec)){goSec('sum');return true}
   const home=PC?'dash':'list';
   if(st.view&&st.view!==home){const p=viewTrail.pop()||home;if(p===home)viewTrail.length=0;show(p,true);return true}
   const sc=document.querySelector('main.on .scroll');
