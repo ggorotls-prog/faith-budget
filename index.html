@@ -158,6 +158,14 @@ a.main-btn{display:block;text-align:center;text-decoration:none}
 .acc small{width:100%;font-size:12px;color:var(--sub);font-weight:500}
 .acc span{flex:1;user-select:text}
 .acc button{background:var(--main);color:#fff;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:700}
+/* 정산 보기: 분류별 | 우선순위별 (2026-12-24 룡). 꼬리표 색 = 룡 시트의 네 칸 색 */
+.vw{display:flex;margin:12px 0 2px}.vw button{flex:1}
+.tg{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;font-size:12px;font-weight:600;background:var(--line);color:var(--sub);white-space:nowrap}
+.tg.p1{background:#fbdcdc;color:#8f2323}.tg.p2{background:#fbe3d0;color:#8a4310}.tg.p3{background:#fbf0c4;color:#6d5300}.tg.p4{background:#dcecd2;color:#33601c}
+.tg.p0{background:var(--card);border:1px dashed #b5bbb6}
+.bk>h3.p1{background:#fbdcdc}.bk>h3.p2{background:#fbe3d0}.bk>h3.p3{background:#fbf0c4}.bk>h3.p4{background:#dcecd2}
+.bk>h3>span small{display:block}.bk>h3>small{white-space:nowrap}
+.bk>h3.p1 small,.bk>h3.p2 small,.bk>h3.p3 small,.bk>h3.p4 small{color:var(--ink)}
 #dlg textarea{font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;width:100%;background:#fff;color:var(--ink)}
 /* 빠른 기록 창(?quick=1): 위젯·One hand에서 여는 작은 창. 기록 화면만, 저장하면 닫힌다 */
 .quick #barTop,.quick #nav{display:none!important}
@@ -854,9 +862,11 @@ function budgetOf(i,base,d=st.data){
   if(i.rate){const r=Number(i.rate);return Math.round(base/0.87*(r<1?r:r/100)/100)*100}
   return Number(d.budgets[i.id]||0);
 }
+// 그달 예산안이 있나: 이달 계획(사역비·교육비·빚)은 모든 달에 더해지므로 그달 예산 줄로 가른다(2026-12-24)
+const hasBudget=d=>d.items.some(i=>!i.off&&Number(d.budgets[i.id])>0);
 // 예산 넘은 항목(가정): 실제 > 예산. 넘은 금액 큰 순
 function overOf(d){
-  if(!d||d.book==='기업')return[];
+  if(!d||d.book==='기업'||!hasBudget(d))return[];
   const it=d.items.filter(i=>i.kind==='지출'),base=baseOf(d);
   const act={};d.entries.forEach(e=>act[e.item_id]=(act[e.item_id]||0)+Number(e.amount));
   return it.map(i=>({i,b:budgetOf(i,base,d),a:act[i.id]||0})).filter(x=>x.b>0&&x.a>x.b).map(x=>({...x,over:x.a-x.b})).sort((p,q)=>q.over-p.over);
@@ -925,6 +935,8 @@ function renderProfit(){
   h+='</div>';
   $('#bud').innerHTML=fixedHtml()+fundsHtml()+h;
 }
+const PRIO=['안 정함','1 의무','2 필요','3 심고거둠','4 요망'],PRIO_FULL=['','1순위 의무사항','2순위 필요사항','3순위 심고거둠','4순위 요망사항'];
+const prioTag=n=>`<span class="tg p${n}">${n?PRIO[n]:'순위 안 정함'}</span>`;
 function renderBudget(){
   if(isCo()){renderProfit();return}
   const it=items().filter(i=>i.kind==='지출');
@@ -933,24 +945,34 @@ function renderBudget(){
   const inSum=m=>items().filter(i=>i.kind==='수입'&&(m?i.middle===m:i.middle!=='이월')).reduce((s,i)=>s+(act[i.id]||0),0);
   const income=inSum(),carry=inSum('이월');
   const plan=it.reduce((s,i)=>s+budgetOf(i,base),0),spent=it.reduce((s,i)=>s+(act[i.id]||0),0);
-  const line=(name,b,a,attr='',cls='')=>{const p=b?Math.min(100,a/b*100):(a?100:0);
-    return `<button class="ln ${cls}" ${attr}><div class="t"><span>${esc(name)}</span><em>${won(a)} / ${won(b)}</em></div><div class="bar"><i class="${a>b?'over':''}" style="width:${p}%"></i></div></button>`};
-  let h=`<div class="sum">
+  // 예산안이 없는 달은 쓴 것만(소비 행태), 있으면 예산과 견준다(2026-12-24 룡)
+  const has=hasBudget(st.data),cash=income+carry,P=st.byPrio;
+  const line=(name,b,a,attr='',cls='',tag='')=>{const p=b?Math.min(100,a/b*100):(a?100:0);
+    return `<button class="ln ${cls}" ${attr}><div class="t"><span>${esc(name)}${tag}</span><em>${has?won(a)+' / '+won(b):won(a)}</em></div>${has?`<div class="bar"><i class="${a>b?'over':''}" style="width:${p}%"></i></div>`:''}</button>`};
+  let h=has?`<div class="sum">
     <div class="tile"><small>월 총수입</small><b>${won(income)}</b></div>
     <div class="tile"><small>실 지출</small><b>${won(spent)}</b></div>
     <div class="tile"><small>잔액 (이월 ${won(carry)} 포함)</small><b>${won(carry+income-spent)}</b></div>
     <div class="tile"><small>예상 지출</small><b>${won(plan)}</b></div>
-    <div class="tile wide"><small>믿음으로 구할 금액</small><b>${won(plan-income-carry)}</b></div></div>`;
-  [...new Set(it.map(i=>i.bucket))].forEach(bk=>{
-    const a=it.filter(i=>i.bucket===bk);
+    <div class="tile wide"><small>믿음으로 구할 금액</small><b>${won(plan-income-carry)}</b></div></div>`
+   :`<div class="sum"><div class="tile"><small>들어온 돈</small><b>${won(income)}</b></div><div class="tile"><small>나간 돈</small><b>${won(spent)}</b></div>
+    <div class="tile wide"><small>이 달은 아직 예산안이 없어요. 어디에 썼는지만 볼 수 있어요</small></div></div>`+(spent?`<button class="main-btn" id="mkBud" style="margin-top:8px">이 달에 쓴 대로 다음 달 예산안 만들기</button>`:'');
+  h+=`<div class="seg vw"><button data-pv="0" class="${P?'':'on'}">분류별</button><button data-pv="1" class="${P?'on':''}">우선순위별</button></div>`;
+  // 한 항목 = 분류 하나 + 우선순위 하나. 묶는 쪽을 바꾸면 다른 쪽이 꼬리표가 된다
+  const tagOf=l=>P?`<span class="tg">${esc(l[0].bucket)}</span>`:[...new Set(l.map(i=>i.prio||0))].sort().map(prioTag).join('');
+  const groups=P?[1,2,3,4,0].map(n=>[n?PRIO_FULL[n]:'순위를 안 정한 것',it.filter(i=>(i.prio||0)===n),n?'p'+n:'']):[...new Set(it.map(i=>i.bucket))].map(bk=>[bk,it.filter(i=>i.bucket===bk),'']);
+  groups.forEach(([gn,l,gc])=>{
+    const a=has?l:l.filter(i=>act[i.id]);   // 예산이 없는 달은 쓴 항목만
+    if(!a.length)return;
     const sb=a.reduce((s,i)=>s+budgetOf(i,base),0),sa=a.reduce((s,i)=>s+(act[i.id]||0),0);
-    h+=`<div class="bk"><h3>${esc(bk)}<small>${won(sa)} / ${won(sb)}</small></h3>`;
-    [...new Set(a.map(i=>i.middle))].forEach(m=>{
-      const sub=a.filter(i=>i.middle===m);
-      if(sub.length===1&&!sub[0].detail){const i=sub[0];h+=line(m,budgetOf(i,base),act[i.id]||0,`data-b="${i.id}"`);return}
+    // 비율 = 시트와 같은 식(실 지출 ÷ (월 총수입 + 이월))
+    h+=`<div class="bk"><h3 class="${gc}"><span>${esc(gn)}${cash>0?` <small>수입${carry?'(이월 포함)':''}의 ${(sa/cash*100).toFixed(1)}% 씀</small>`:''}</span><small>${has?won(sa)+' / '+won(sb):won(sa)}</small></h3>`;
+    [...new Set(a.map(i=>i.bucket+'|'+i.middle))].forEach(k=>{
+      const sub=a.filter(i=>i.bucket+'|'+i.middle===k),m=sub[0].middle;
+      if(sub.length===1&&!sub[0].detail){const i=sub[0];h+=line(m,budgetOf(i,base),act[i.id]||0,`data-b="${i.id}"`,'',tagOf(sub));return}
       const mb=sub.reduce((s,i)=>s+budgetOf(i,base),0),ma=sub.reduce((s,i)=>s+(act[i.id]||0),0);
-      h+=line((st.open[m]?'▾ ':'▸ ')+m,mb,ma,`data-o="${esc(m)}"`);
-      if(st.open[m])sub.forEach(i=>h+=line(i.detail,budgetOf(i,base),act[i.id]||0,`data-b="${i.id}"`,'sub'));
+      h+=line((st.open[m]?'▾ ':'▸ ')+m,mb,ma,`data-o="${esc(m)}"`,'',tagOf(sub));
+      if(st.open[m])sub.forEach(i=>h+=line(i.detail||m,budgetOf(i,base),act[i.id]||0,`data-b="${i.id}"`,'sub',P?'':tagOf([i])));
     });
     h+='</div>';
   });
@@ -961,16 +983,33 @@ $('#bud').onclick=e=>{
   if(e.target.closest('[data-fd]')){st.fdOpen=!st.fdOpen;renderBudget();return}
   const b=e.target.closest('button');if(!b)return;
   if(fxClick(e))return;
+  if(b.id==='mkBud'){makeBudget(b);return}
+  if(b.dataset.pv){st.byPrio=b.dataset.pv==='1';renderBudget();return}
   if(b.dataset.o){st.open[b.dataset.o]=!st.open[b.dataset.o];renderBudget();return}
   if(b.dataset.b)editBudget(item(b.dataset.b));
 };
+// 쓴 돈을 그대로 다음 달 예산으로 넣는다. 그 뒤 항목을 눌러 고친다(2026-12-24)
+async function makeBudget(b){
+  if(!b.dataset.sure){b.dataset.sure=1;b.textContent=(st.month.slice(0,7)>=today().slice(0,7)?'오늘까지 쓴 돈으로 만들어요. ':'')+'한 번 더 눌러 주세요';return}
+  if(st.busy)return;st.busy=true;b.disabled=true;
+  try{const n=await rpc('fin_budget_from_month',{p_book:st.book,p_month:st.month});F.hist={};toast(n?'다음 달 예산안을 만들었어요. 화면을 다음 달로 넘긴 뒤 항목을 누르면 예산을 고칠 수 있어요':'이 달에 쓴 돈이 없어서 만들지 않았어요',[],4000)}
+  catch(x){fail(x,'만들지 못했어요.')}
+  st.busy=false;if(st.data)renderBudget();
+}
 function editBudget(i){
-  if(i.rate){toast('십일조·봉헌물·이웃 나눔 예산은 다른 예산에서 자동 계산됩니다',[],3000);return}
-  if((st.data.funds||[]).some(f=>f.item_id===i.id)){toast(i.middle+' 예산은 「사역비·교육비·빚」 칸의 이달 계획 합이에요. 거기서 고쳐 주세요',[],3500);return}
-  $('#form').innerHTML=`<label>${esc(i.detail||i.middle)} 예산 (${Number(st.month.slice(5,7))}월)<input id="f-b" inputmode="numeric" value="${st.data.budgets[i.id]||0}"></label>
+  // 비율 항목과 이달 계획이 있는 항목은 예산을 여기서 못 고친다. 우선순위는 어느 항목이든 고른다(2026-12-24)
+  const no=i.off?'숨긴 항목이라 예산이 없어요':i.rate?'이 예산은 다른 항목의 예산으로 자동 계산돼요':(st.data.funds||[]).some(f=>f.item_id===i.id)?'이 예산은 「사역비·교육비·빚」 칸에 적은 이달 계획을 모두 더한 금액이에요. 금액은 그 칸에서 고쳐 주세요':'';
+  const old=Number(st.data.budgets[i.id]||0);
+  $('#form').innerHTML=`<b>${esc(i.detail?i.middle+' · '+i.detail:i.middle)}</b>${no?`<p style="margin:0;font-size:14px;color:var(--sub)">${no}</p>`:`<label>${Number(st.month.slice(5,7))}월 예산<input id="f-b" inputmode="numeric" value="${old}"></label>`}
+   <label>우선순위 (바꾸면 다른 달도 같이 바뀌어요)<select id="f-pr">${PRIO.map((n,k)=>`<option value="${k}"${k===(i.prio||0)?' selected':''}>${n}</option>`).join('')}</select></label>
    <div class="btns"><button type="button" id="f-c">닫기</button><button class="ok">저장</button></div>`;
   $('#f-c').onclick=closeDlg;
-  $('#form').onsubmit=async e=>{e.preventDefault();try{await rpc('fin_set_budget',{p_month:st.month,p_item:i.id,p_amount:Number($('#f-b').value.replace(/\D/g,''))||0,p_book:st.book})}catch(x){fail(x);return}closeDlg();await reload()};
+  $('#form').onsubmit=async e=>{e.preventDefault();if(st.busy)return;st.busy=true;
+    const pr=Number($('#f-pr').value),v=no?old:Number($('#f-b').value.replace(/\D/g,''))||0;
+    try{if(v!==old)await rpc('fin_set_budget',{p_month:st.month,p_item:i.id,p_amount:v,p_book:st.book});
+      if(pr!==(i.prio||0)){await rpc('fin_item_prio',{p_book:st.book,p_id:i.id,p_prio:pr||null});F.hist={}}
+    }catch(x){st.busy=false;fail(x);if(v!==old)await reload();return}
+    st.busy=false;closeDlg();await reload()};
   $('#dlg').classList.add('on');
 }
 
