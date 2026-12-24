@@ -172,7 +172,8 @@ a.main-btn{display:block;text-align:center;text-decoration:none}
 .ftop .v button{font-weight:700;text-decoration:underline dotted;text-underline-offset:3px;padding:2px 0 2px 16px}
 .fnote button{color:var(--main);font-weight:700;text-decoration:underline;padding:4px}
 .fnote{margin:8px 2px;font-size:14px;color:var(--sub)}
-.vw{margin:8px 0}
+.vw{margin:8px 0}.vw button{flex:1}
+.fm .fin{margin:3px 4px;width:calc(100% - 8px);min-height:32px;border-radius:8px;background:var(--main);color:#fff;font-weight:700;font-size:13px}
 .fnone{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;text-align:left;border:1px dashed #b5bbb6;border-radius:10px;padding:8px 10px;font-size:13px;margin-top:10px}
 .fnone b{color:var(--main);white-space:nowrap}
 .ftabs{display:flex;gap:3px;align-items:stretch;position:sticky;top:0;z-index:2;background:var(--bg);padding:2px 0}
@@ -814,6 +815,16 @@ async function payFixed(bk,id,amount){
   }catch(x){fail(x);if(!x.net&&token)await reload()}   // 다른 기기에서 이미 낸 것이면 「냈음」으로 바뀌게
   st.busy=false;
 }
+// 예산안 실지출 칸의 「완료」: 한 번 확인하고 그 금액을 지출로 적는다(2026-12-24 아내 요청). 이달 금액이 다르면 여기서 고친다
+function finFixed(id){
+  const f=fixedList().find(x=>x.id===id);if(!f||f.paid)return;const bk=f.bk;
+  $('#form').innerHTML=`<b>${esc(f.name)}</b><p style="margin:4px 0">이 금액을 지출로 적을까요?</p>
+   <label>나간 금액<input id="f-p" inputmode="numeric" value="${n0(f.amt)}"></label>
+   <div class="btns"><button type="button" id="f-c">닫기</button><button class="ok">완료</button></div>`;
+  $('#f-c').onclick=closeDlg;
+  $('#form').onsubmit=e=>{e.preventDefault();const v=money($('#f-p').value);if(!v||st.busy)return;closeDlg();payFixed.ok=true;payFixed(bk,id,v).finally(()=>payFixed.ok=false)};
+  $('#dlg').classList.add('on');
+}
 // 고정비 보기·고치기·추가·지우기. 위에 「어디로 내나」를 크게, 복사 버튼
 function editFixed(bk,id){
   const d=F.qd[bk]||st.data,f=id?fixedOf(d).find(x=>x.id===id):null;
@@ -999,7 +1010,10 @@ function renderBudget(){
   const inc=items().filter(i=>i.kind==='수입'&&i.middle!=='이월'),income=sumA(inc),carry=sumA(items().filter(i=>i.kind==='수입'&&i.middle==='이월'));
   const plan=sumB(it),spent=sumA(it);
   const num=(v,attr,cls='')=>`<td><button class="nb ${cls}" ${attr}>${n0(v)}</button></td>`;
-  const row=(name,tag,b,a,ids,attr,bAttr,cls='')=>`<tr class="${cls}"><th><button class="nm" ${attr}><span>${esc(name)}</span>${tag}</button></th>${has?num(b,bAttr):''}${num(a,`data-rec="${ids}"`,has&&a>b?'neg':'')}</tr>`;
+  const row=(name,tag,b,a,ids,attr,bAttr,cls='',fx=null)=>`<tr class="${cls}"><th><button class="nm" ${attr}><span>${esc(name)}</span>${tag}</button></th>${has?num(b,bAttr):''}${fx?`<td><button class="fin" data-fin="${fx.id}" aria-label="${esc(name)} 완료">완료</button></td>`:num(a,`data-rec="${ids}"`,has&&a>b?'neg':'')}</tr>`;
+  // 매달 금액이 정해진 고정 지출은 실지출 칸에 「완료」(2026-12-24 아내 요청). 이미 적은 돈이 있거나 냈으면 금액이 보인다
+  const fixes=st.month.slice(0,7)<=today().slice(0,7)?fixedList().filter(f=>!f.paid&&f.amt>0):[];
+  const fxOf=i=>!i.off&&!act[i.id]&&canRec(i.area||'')&&fixes.find(f=>f.item_id===i.id)||null;
   // 묶지 않은 쪽이 꼬리표가 된다
   const tagOf=l=>P?`<span class="tg">${esc(l[0].bucket.replace('십일조&',''))}</span>`:[...new Set(l.map(i=>i.prio||0))].sort().map(prioTag).join('');
   const cols=P?[1,2,3,4].map(n=>({tab:PRIO_TAB[n],head:PRIO_HEAD[n],l:it.filter(i=>i.prio===n)})):[...new Set(it.map(i=>i.bucket))].map(bk=>({tab:bk,head:bk+(GOAL[bk]?` (${GOAL[bk]}%)`:''),l:it.filter(i=>i.bucket===bk)}));
@@ -1009,10 +1023,10 @@ function renderBudget(){
     const l=has?c.l:c.l.filter(i=>act[i.id]),b=sumB(l),a=sumA(l);   // 예산이 없는 달은 쓴 항목만
     const body=[...new Set(l.map(i=>i.bucket+'|'+i.middle))].map(key=>{
       const sub=l.filter(i=>i.bucket+'|'+i.middle===key),i=sub[0],m=i.middle;
-      if(sub.length===1&&!i.detail)return row(m,tagOf(sub),budgetOf(i,base),act[i.id]||0,i.id,`data-b="${i.id}"`,`data-c="${i.id}"`);
+      if(sub.length===1&&!i.detail)return row(m,tagOf(sub),budgetOf(i,base),act[i.id]||0,i.id,`data-b="${i.id}"`,`data-c="${i.id}"`,'',fxOf(i));
       const o=`data-o="${esc(m)}"`;
       return row((st.open[m]?'▾ ':'▸ ')+m,tagOf(sub),sumB(sub),sumA(sub),sub.map(x=>x.id).join(','),o,o)
-        +(st.open[m]?sub.map(x=>row(x.detail||m,P?'':tagOf([x]),budgetOf(x,base),act[x.id]||0,x.id,`data-b="${x.id}"`,`data-c="${x.id}"`,'sub')).join(''):'')}).join('');
+        +(st.open[m]?sub.map(x=>row(x.detail||m,P?'':tagOf([x]),budgetOf(x,base),act[x.id]||0,x.id,`data-b="${x.id}"`,`data-c="${x.id}"`,'sub',fxOf(x))).join(''):'')}).join('');
     return `<table class="fm c${k%4+1}"><thead><tr class="hd"><th>${esc(c.head)}</th>${has?`<td><small>예산</small>${plan?(b/plan*100).toFixed(1):'0.0'}%</td>`:''}<td><small>실 지출</small>${income?(a/income*100).toFixed(1)+'%':'-'}</td></tr>
       <tr class="sh"><th>항목</th>${has?'<td>예산 금액</td>':''}<td>실지출금액</td></tr></thead>
       <tbody>${body||`<tr><th colspan="3" class="no">${has?'항목이 없어요':'쓴 돈이 없어요'}</th></tr>`}</tbody>
@@ -1046,6 +1060,7 @@ $('#bud').onclick=e=>{
   if(d.go){const n=document.querySelectorAll('#bud [data-pi]').length;st.pn=(st.pn+Number(d.go)+n)%n;renderBudget();return}
   if(d.o){st.open[d.o]=!st.open[d.o];renderBudget();return}
   if((d.rec||d.c||d.b)&&moving())return;
+  if(d.fin){if(!moving())finFixed(d.fin);return}
   if(d.rec){recDlg(d.rec.split(','));return}
   if(d.c){editCell(b,item(d.c));return}
   if(d.b)editBudget(item(d.b));
