@@ -159,13 +159,56 @@ a.main-btn{display:block;text-align:center;text-decoration:none}
 .acc span{flex:1;user-select:text}
 .acc button{background:var(--main);color:#fff;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:700}
 /* 정산 보기: 분류별 | 우선순위별 (2026-12-24 룡). 꼬리표 색 = 룡 시트의 네 칸 색 */
-.vw{display:flex;margin:12px 0 2px}.vw button{flex:1}
+.vw{display:flex}.vw button{flex:1}
 .tg{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;font-size:12px;font-weight:600;background:var(--line);color:var(--sub);white-space:nowrap}
-.tg.p1{background:#fbdcdc;color:#8f2323}.tg.p2{background:#fbe3d0;color:#8a4310}.tg.p3{background:#fbf0c4;color:#6d5300}.tg.p4{background:#dcecd2;color:#33601c}
+.tg.p1{background:#ff7c80;color:#1f1f1d}.tg.p2{background:#f4b084;color:#1f1f1d}.tg.p3{background:#ffe699;color:#1f1f1d}.tg.p4{background:#a9d08e;color:#1f1f1d}
 .tg.p0{background:var(--card);border:1px dashed #b5bbb6}
-.bk>h3.p1{background:#fbdcdc}.bk>h3.p2{background:#fbe3d0}.bk>h3.p3{background:#fbf0c4}.bk>h3.p4{background:#dcecd2}
-.bk>h3>span small{display:block}.bk>h3>small{white-space:nowrap}
-.bk>h3.p1 small,.bk>h3.p2 small,.bk>h3.p3 small,.bk>h3.p4 small{color:var(--ink)}
+/* 시트 폼(2026-12-24 룡: 구글 시트와 같은 꼴·같은 색). c1~c4 = 시트 네 칸의 머리색 / 둘째 줄 색 */
+.c1{--h:#ff7c80;--s:#ffcccc}.c2{--h:#f4b084;--s:#fce4d6}.c3{--h:#ffe699;--s:#fff2cc}.c4{--h:#a9d08e;--s:#dcebd2}.inc{--h:#f4b084;--s:#f9cb9c}
+.ftop{display:grid;grid-template-columns:auto 1fr auto 1fr;border:1px solid #8d8b84;background:var(--card);font-size:13px}
+.ftop .tt{grid-column:1/-1;background:#e4b38b;text-align:center;font-weight:700;padding:4px}
+.ftop .k{background:#f6e5d8;padding:4px 6px;font-weight:600;font-size:12px;line-height:1.25;display:flex;align-items:center;border-top:1px solid #c9c6bd}
+.ftop .v{padding:4px 6px;font-weight:700;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:flex-end;border-top:1px solid #c9c6bd}
+.ftop .v button{font-weight:700;text-decoration:underline dotted;text-underline-offset:3px;padding:2px 0 2px 16px}
+.fnote button{color:var(--main);font-weight:700;text-decoration:underline;padding:4px}
+.fnote{margin:8px 2px;font-size:14px;color:var(--sub)}
+.vw{margin:8px 0}
+.fnone{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;text-align:left;border:1px dashed #b5bbb6;border-radius:10px;padding:8px 10px;font-size:13px;margin-top:10px}
+.fnone b{color:var(--main);white-space:nowrap}
+.ftabs{display:flex;gap:3px;align-items:stretch;position:sticky;top:0;z-index:2;background:var(--bg);padding:2px 0}
+.ftabs button{flex:1 1 auto;min-width:0;padding:9px 2px;font-size:13px;font-weight:600;background:var(--s);border-radius:8px 8px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ftabs button.on{background:var(--h);font-weight:800;box-shadow:inset 0 -3px 0 #1f1f1d}
+.ftabs [data-go]{flex:0 0 38px;background:var(--main);color:#fff;font-size:22px;line-height:1;border-radius:8px;padding:0}
+.fgrid{display:grid;gap:10px;align-items:start}
+.fm{width:100%;border-collapse:collapse;background:var(--card);border:1px solid #8d8b84;table-layout:fixed;font-size:14px;word-break:keep-all;overflow-wrap:anywhere}
+.fm th{text-align:left;font-weight:500;padding:0}.fm td{width:29%;text-align:right;padding:0;font-variant-numeric:tabular-nums;border-left:1px dotted #a9a69d}
+.fm .hd>*{background:var(--h);font-weight:700;padding:6px 8px}.fm .hd th{font-size:15px}.fm .hd small{display:block;font-size:11px;font-weight:500}
+.fm .sh>*{background:var(--s);font-size:12px;font-weight:600;padding:4px 8px;text-align:center}
+.fm tbody tr{border-top:1px dotted #a9a69d}
+.fm .nm{width:100%;min-height:32px;text-align:left;padding:4px 2px 4px 8px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 5px;line-height:1.25}
+.fm .nm .tg{margin-left:0;font-size:11px;padding:1px 5px}
+.fm .nb,.fm tfoot td{white-space:nowrap}
+.fm .nb{width:100%;min-height:32px;text-align:right;padding:4px 6px}
+.fm .sub{background:#fafaf7}.fm .sub .nm{padding-left:22px;font-size:13px}.fm .sub .nb{font-size:13px}
+.fm .no{padding:12px 8px;color:var(--sub)}
+.fm tfoot>tr>*{border-top:2px solid #1f1f1d;font-weight:800;padding:7px 6px 7px 8px}
+.fm .ci{width:100%;min-height:32px;font:inherit;font-size:16px;text-align:right;border:2px solid var(--main);background:#fff2cc;color:var(--ink);padding:2px 4px;border-radius:0}
+.vb #fab{flex-direction:row}.vb #fab button{width:46px;height:46px;font-size:24px}
+body.vb:not(.pc) #fab{right:auto;left:50%;transform:translateX(-50%);bottom:calc(4px + env(safe-area-inset-bottom));gap:8px}
+body.vb:not(.pc) #fab button{width:40px;height:40px;font-size:22px;box-shadow:none}
+body.vb:not(.pc) #v-bud .scroll{padding-bottom:20px}
+.pc.vb #fab{top:102px;bottom:auto;right:36px}.pc.vb #fab button{width:40px;height:40px;font-size:22px}
+.form .fx{margin-top:12px}
+.recs{max-height:52vh;overflow:auto}
+.pp{padding:9px 0;border-bottom:1px solid var(--line)}.pp small{color:var(--sub);margin-left:6px;font-size:12px}
+.pp>div{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}.pp .tg{margin:0;padding:9px 2px;font-size:13px}
+.pc main#v-bud.form{max-width:1560px;padding:0 24px}
+.pc .fgrid .fm{font-size:13px}.pc .fgrid .fm td{width:33%}.pc .fgrid .fm .nb,.pc .fgrid .fm tfoot td{padding-left:2px;padding-right:5px}
+.pc .ftop{grid-template-columns:repeat(4,auto 1fr);font-size:15px}.pc .ftop.few{grid-template-columns:repeat(2,auto 1fr)}.pc .ftop .k{font-size:13px}.pc .vw{max-width:360px}
+.pc .fgrid{grid-template-columns:repeat(4,minmax(0,1fr))}.pc .fgrid .inc{grid-column:1/3}
+.pc .form .fx{max-width:640px}
+@media(max-width:1099px){.pc .fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1240px){.pc .fgrid{grid-template-columns:170px repeat(4,minmax(0,1fr))}.pc .fgrid .inc{grid-column:1;grid-row:1}.pc .fgrid .fm.inc td{width:50%}}
 #dlg textarea{font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;width:100%;background:#fff;color:var(--ink)}
 /* 빠른 기록 창(?quick=1): 위젯·One hand에서 여는 작은 창. 기록 화면만, 저장하면 닫힌다 */
 .quick #barTop,.quick #nav{display:none!important}
@@ -399,7 +442,7 @@ const bigBtn=(attr,text,cls='')=>`<button class="${cls}" ${attr}>${esc(text)}</b
 const LV=['bucket','middle','detail'];
 const myBooks=()=>[...new Set(scopes().map(s=>bookName(s.book)))].filter(b=>scopes().some(s=>bookName(s.book)===b&&itemsOf(s).length));
 const coScopes=(bk=F.bk||'기업')=>scopes().filter(s=>bookName(s.book)===bk&&itemsOf(s).length);
-function startFlow(){if(F.pid){st.date=today();renderDate()}F.pid=null;F.req=null;F.unsure=false;F.last=null;F.card=null;F.cardHint=0;F.fund=undefined;F.bk=null;F.bkAuto=false;F.area=null;F.areaAuto=false;F.path=[];F.item=null;F.amtOk=false;st.amount='';$('#memo').value='';renderFlow()}
+function startFlow(){if(F.pid||F.tmpDate){st.date=today();renderDate()}F.tmpDate=false;F.pid=null;F.req=null;F.unsure=false;F.last=null;F.card=null;F.cardHint=0;F.fund=undefined;F.bk=null;F.bkAuto=false;F.area=null;F.areaAuto=false;F.path=[];F.item=null;F.amtOk=false;st.amount='';$('#memo').value='';renderFlow()}
 // 지금 자리에서 고를 것: {lv, opts} 또는 항목이 정해지면 F.item을 채운다
 function resolve(){
   // 위젯은 가정|기업을 늘 묻고, 앱은 위쪽 가정|기업 버튼에서 고른 장부를 그대로 쓴다(2026-11-06 룡)
@@ -596,7 +639,7 @@ $('#keys').innerHTML=['1','2','3','C','4','5','6','지움','7','8','9','00','0',
 $('#keys').onclick=e=>{const k=e.target.dataset.k;if(k)press(k)};
 $('#nextBtn').onclick=()=>{if(!st.amount){const a=$('#amt');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');toast('금액을 눌러 주세요',[],1500);return}F.amtOk=true;renderFlow()};
 $('#k-out').onclick=()=>setKind('지출');$('#k-in').onclick=()=>setKind('수입');
-$('#date').onchange=e=>{if(e.target.value){st.date=e.target.value;renderDate();if(F.item&&isWeek(F.item))F.item=null,F.path=F.path.slice(0,2);renderFlow()}};
+$('#date').onchange=e=>{if(e.target.value){st.date=e.target.value;renderDate();if(F.item&&isWeek(F.item)){if(F.path.length)F.item=null,F.path=F.path.slice(0,2);else F.item=weekItem(st.date)||F.item}renderFlow()}};
 $('#saveBtn').onclick=save;
 $('#fundPick').onclick=e=>{const b=e.target.closest('[data-fund]');if(!b)return;F.fund=b.dataset.fund||null;renderFlow()};
 $('#memo').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();save()}};
@@ -878,7 +921,7 @@ function renderAlert(){
   const ds=st.data?[st.data]:[];   // 고른 장부 것만(2026-11-06 룡)
   const over=now?ds.flatMap(overOf):[];
   const late=[];
-  if(PC||QUICK||st.view==='rec'||!st.view||(!over.length&&!late.length)){el.hidden=true;return}
+  if(PC||QUICK||st.view==='rec'||st.view==='bud'||!st.view||(!over.length&&!late.length)){el.hidden=true;return}
   const lines=[];
   if(over.length)lines.push('⚠ 예산 넘음: '+over.slice(0,3).map(x=>esc(itemName(x.i))+' +'+won(x.over)).join(', ')+(over.length>3?` 외 ${over.length-3}`:''));
   if(late.length)lines.push('⏰ 안 낸 고정 경비 '+late.length+'건: '+late.slice(0,3).map(f=>esc(f.name)).join(', '));
@@ -935,79 +978,168 @@ function renderProfit(){
   h+='</div>';
   $('#bud').innerHTML=fixedHtml()+fundsHtml()+h;
 }
-const PRIO=['안 정함','1 의무','2 필요','3 심고거둠','4 요망'],PRIO_FULL=['','1순위 의무사항','2순위 필요사항','3순위 심고거둠','4순위 요망사항'];
-const prioTag=n=>`<span class="tg p${n}">${n?PRIO[n]:'순위 안 정함'}</span>`;
+/* 가정 정산 = 룡 구글 시트 폼 그대로(2026-12-24 룡: 「딱 그 형태여야 돼」「화살표로 왔다 갔다」).
+   위 = 믿음의 예산안 칸들, 아래 = 네 칸(항목 | 예산 금액 | 실지출금액 | 합계). 폰은 한 칸씩 화살표·탭으로 넘기고 PC는 시트처럼 네 칸을 다 편다.
+   비율도 시트 식: 예산 = 칸 예산 ÷ 예상 지출, 실 지출 = 칸 실지출 ÷ 월 총수입. 예산 칸은 누르면 그 자리에서 고친다 */
+const PRIO=['안 정함','1 의무','2 필요','3 심고 거둠','4 요망'],PRIO_HEAD=['','1순위 의무사항','2순위 필요사항','심고 거둠','요망사항'],PRIO_TAB=['','의무사항','필요사항','심고 거둠','요망사항'];
+const GOAL={'십일조&헌금':20,'저축':10,'투자':10,'소비':60};   // 시트 머리칸의 목표 비율
+const mon=()=>Number(st.month.slice(5,7)); const prioTag=n=>`<span class="tg p${n}">${n?PRIO[n]:'순위 안 정함'}</span>`;
+const n0=v=>v?Number(v).toLocaleString('ko-KR'):'-';
+// 이 항목의 예산을 여기서 못 고치는 까닭(고칠 수 있으면 빈 글)
+const whyNo=i=>i.off?'숨긴 항목이라 예산을 적을 수 없어요':i.rate?'이 예산은 다른 항목 예산에 맞춰 자동으로 계산돼요. 여기서는 고칠 수 없어요':(st.data.funds||[]).some(f=>f.item_id===i.id)?'이 예산은 「사역비·교육비·빚」 칸의 「이달 계획」을 모두 더한 금액이에요. 바꾸려면 그 칸에서 고쳐 주세요':'';
+try{st.byPrio={0:false,1:true}[localStorage.getItem('fin_view')]}catch(e){}   // 고른 적이 없으면 순위를 정한 장부만 우선순위별로 연다
+st.pn=0;
 function renderBudget(){
+  $('#v-bud').classList.toggle('form',!isCo());
   if(isCo()){renderProfit();return}
-  const it=items().filter(i=>i.kind==='지출');
-  const base=baseOf(st.data);
-  const act={};st.data.entries.forEach(e=>act[e.item_id]=(act[e.item_id]||0)+Number(e.amount));
-  const inSum=m=>items().filter(i=>i.kind==='수입'&&(m?i.middle===m:i.middle!=='이월')).reduce((s,i)=>s+(act[i.id]||0),0);
-  const income=inSum(),carry=inSum('이월');
-  const plan=it.reduce((s,i)=>s+budgetOf(i,base),0),spent=it.reduce((s,i)=>s+(act[i.id]||0),0);
-  // 예산안이 없는 달은 쓴 것만(소비 행태), 있으면 예산과 견준다(2026-12-24 룡)
-  const has=hasBudget(st.data),cash=income+carry,P=st.byPrio;
-  const line=(name,b,a,attr='',cls='',tag='')=>{const p=b?Math.min(100,a/b*100):(a?100:0);
-    return `<button class="ln ${cls}" ${attr}><div class="t"><span>${esc(name)}${tag}</span><em>${has?won(a)+' / '+won(b):won(a)}</em></div>${has?`<div class="bar"><i class="${a>b?'over':''}" style="width:${p}%"></i></div>`:''}</button>`};
-  let h=has?`<div class="sum">
-    <div class="tile"><small>월 총수입</small><b>${won(income)}</b></div>
-    <div class="tile"><small>실 지출</small><b>${won(spent)}</b></div>
-    <div class="tile"><small>잔액 (이월 ${won(carry)} 포함)</small><b>${won(carry+income-spent)}</b></div>
-    <div class="tile"><small>예상 지출</small><b>${won(plan)}</b></div>
-    <div class="tile wide"><small>믿음으로 구할 금액</small><b>${won(plan-income-carry)}</b></div></div>`
-   :`<div class="sum"><div class="tile"><small>들어온 돈</small><b>${won(income)}</b></div><div class="tile"><small>나간 돈</small><b>${won(spent)}</b></div>
-    <div class="tile wide"><small>이 달은 아직 예산안이 없어요. 어디에 썼는지만 볼 수 있어요</small></div></div>`+(spent?`<button class="main-btn" id="mkBud" style="margin-top:8px">이 달에 쓴 대로 다음 달 예산안 만들기</button>`:'');
+  const typing=document.activeElement;if(typing&&typing.classList.contains('ci')&&typing.dataset.at===st.book+st.month)return;   // 예산을 적는 중에 새 정보가 와도 칸을 지우지 않는다
+  const d=st.data,it=items().filter(i=>i.kind==='지출'),base=baseOf(d),has=hasBudget(d)||st.mkB===st.book+st.month,P=st.byPrio===undefined?it.some(i=>i.prio):st.byPrio;
+  const act={};d.entries.forEach(e=>act[e.item_id]=(act[e.item_id]||0)+Number(e.amount));
+  const sumB=l=>l.reduce((s,i)=>s+budgetOf(i,base),0),sumA=l=>l.reduce((s,i)=>s+(act[i.id]||0),0);
+  const inc=items().filter(i=>i.kind==='수입'&&i.middle!=='이월'),income=sumA(inc),carry=sumA(items().filter(i=>i.kind==='수입'&&i.middle==='이월'));
+  const plan=sumB(it),spent=sumA(it);
+  const num=(v,attr,cls='')=>`<td><button class="nb ${cls}" ${attr}>${n0(v)}</button></td>`;
+  const row=(name,tag,b,a,ids,attr,bAttr,cls='')=>`<tr class="${cls}"><th><button class="nm" ${attr}><span>${esc(name)}</span>${tag}</button></th>${has?num(b,bAttr):''}${num(a,`data-rec="${ids}"`,has&&a>b?'neg':'')}</tr>`;
+  // 묶지 않은 쪽이 꼬리표가 된다
+  const tagOf=l=>P?`<span class="tg">${esc(l[0].bucket.replace('십일조&',''))}</span>`:[...new Set(l.map(i=>i.prio||0))].sort().map(prioTag).join('');
+  const cols=P?[1,2,3,4].map(n=>({tab:PRIO_TAB[n],head:PRIO_HEAD[n],l:it.filter(i=>i.prio===n)})):[...new Set(it.map(i=>i.bucket))].map(bk=>({tab:bk,head:bk+(GOAL[bk]?` (${GOAL[bk]}%)`:''),l:it.filter(i=>i.bucket===bk)}));
+  if(!cols.length)cols.push({tab:'지출',head:'지출',l:[]});
+  if(!(st.pn<cols.length))st.pn=0;
+  const panel=(c,k)=>{
+    const l=has?c.l:c.l.filter(i=>act[i.id]),b=sumB(l),a=sumA(l);   // 예산이 없는 달은 쓴 항목만
+    const body=[...new Set(l.map(i=>i.bucket+'|'+i.middle))].map(key=>{
+      const sub=l.filter(i=>i.bucket+'|'+i.middle===key),i=sub[0],m=i.middle;
+      if(sub.length===1&&!i.detail)return row(m,tagOf(sub),budgetOf(i,base),act[i.id]||0,i.id,`data-b="${i.id}"`,`data-c="${i.id}"`);
+      const o=`data-o="${esc(m)}"`;
+      return row((st.open[m]?'▾ ':'▸ ')+m,tagOf(sub),sumB(sub),sumA(sub),sub.map(x=>x.id).join(','),o,o)
+        +(st.open[m]?sub.map(x=>row(x.detail||m,P?'':tagOf([x]),budgetOf(x,base),act[x.id]||0,x.id,`data-b="${x.id}"`,`data-c="${x.id}"`,'sub')).join(''):'')}).join('');
+    return `<table class="fm c${k%4+1}"><thead><tr class="hd"><th>${esc(c.head)}</th>${has?`<td><small>예산</small>${plan?(b/plan*100).toFixed(1):'0.0'}%</td>`:''}<td><small>실 지출</small>${income?(a/income*100).toFixed(1)+'%':'-'}</td></tr>
+      <tr class="sh"><th>항목</th>${has?'<td>예산 금액</td>':''}<td>실지출금액</td></tr></thead>
+      <tbody>${body||`<tr><th colspan="3" class="no">${has?'항목이 없어요':'쓴 돈이 없어요'}</th></tr>`}</tbody>
+      <tfoot><tr><th>합계</th>${has?`<td>${n0(b)}</td>`:''}<td class="${has&&a>b?'neg':''}">${n0(a)}</td></tr></tfoot></table>`};
+  const carryId=(items().find(i=>i.kind==='수입'&&i.middle==='이월')||{}).id;
+  const cell=(t,v,cls='')=>`<div class="k">${t}</div><div class="v ${cls}">${v}</div>`;
+  const left=carry+income-spent;
+  // 시트 순서: 이월된 여윳돈 | 예상 지출 | 믿음으로 구할 금액 | 잔액 / 월 총 수입 | 실 지출. 폰은 두 칸씩
+  const top=[cell('이월된 여윳돈',carryId?`<button data-rec="${carryId}">${n0(carry)}</button>`:n0(carry)),cell('예상 지출',n0(plan)),cell('믿음으로<br>구할 금액',n0(plan-income-carry)),cell('잔액',n0(left),left<0?'neg':''),cell('월 총 수입',n0(income)),cell('실 지출',n0(spent))];
+  let h=`<div class="ftop${has?'':' few'}"><div class="tt">믿음의 예산안</div>${(PC&&has?[0,1,2,3,4,5]:has?[0,1,4,5,2,3]:[0,5,4,3]).map(k=>top[k]).join('')}</div>`;
+  if(!has)h+=`<p class="fnote">${mon()}월은 아직 예산안이 없어요. 쓴 돈만 보여요 <button id="newBud">예산 적기</button></p>`+(spent?`<button class="main-btn" id="mkBud">${mon()}월에 쓴 대로 ${mon()%12+1}월 예산안 만들기</button>`:'');
   h+=`<div class="seg vw"><button data-pv="0" class="${P?'':'on'}">분류별</button><button data-pv="1" class="${P?'on':''}">우선순위별</button></div>`;
-  // 한 항목 = 분류 하나 + 우선순위 하나. 묶는 쪽을 바꾸면 다른 쪽이 꼬리표가 된다
-  const tagOf=l=>P?`<span class="tg">${esc(l[0].bucket)}</span>`:[...new Set(l.map(i=>i.prio||0))].sort().map(prioTag).join('');
-  const groups=P?[1,2,3,4,0].map(n=>[n?PRIO_FULL[n]:'순위를 안 정한 것',it.filter(i=>(i.prio||0)===n),n?'p'+n:'']):[...new Set(it.map(i=>i.bucket))].map(bk=>[bk,it.filter(i=>i.bucket===bk),'']);
-  groups.forEach(([gn,l,gc])=>{
-    const a=has?l:l.filter(i=>act[i.id]);   // 예산이 없는 달은 쓴 항목만
-    if(!a.length)return;
-    const sb=a.reduce((s,i)=>s+budgetOf(i,base),0),sa=a.reduce((s,i)=>s+(act[i.id]||0),0);
-    // 비율 = 시트와 같은 식(실 지출 ÷ (월 총수입 + 이월))
-    h+=`<div class="bk"><h3 class="${gc}"><span>${esc(gn)}${cash>0?` <small>수입${carry?'(이월 포함)':''}의 ${(sa/cash*100).toFixed(1)}% 씀</small>`:''}</span><small>${has?won(sa)+' / '+won(sb):won(sa)}</small></h3>`;
-    [...new Set(a.map(i=>i.bucket+'|'+i.middle))].forEach(k=>{
-      const sub=a.filter(i=>i.bucket+'|'+i.middle===k),m=sub[0].middle;
-      if(sub.length===1&&!sub[0].detail){const i=sub[0];h+=line(m,budgetOf(i,base),act[i.id]||0,`data-b="${i.id}"`,'',tagOf(sub));return}
-      const mb=sub.reduce((s,i)=>s+budgetOf(i,base),0),ma=sub.reduce((s,i)=>s+(act[i.id]||0),0);
-      h+=line((st.open[m]?'▾ ':'▸ ')+m,mb,ma,`data-o="${esc(m)}"`,'',tagOf(sub));
-      if(st.open[m])sub.forEach(i=>h+=line(i.detail||m,budgetOf(i,base),act[i.id]||0,`data-b="${i.id}"`,'sub',P?'':tagOf([i])));
-    });
-    h+='</div>';
-  });
-  $('#bud').innerHTML=fixedHtml()+fundsHtml()+h;
+  const none=P?it.filter(i=>!i.prio&&(!i.off||act[i.id])):[];
+  if(!PC)h+=`<div class="ftabs"><button data-go="-1" aria-label="앞 칸">‹</button>${cols.map((c,k)=>`<button data-pi="${k}" class="c${k%4+1}${k===st.pn?' on':''}">${esc(c.tab)}</button>`).join('')}<button data-go="1" aria-label="다음 칸">›</button></div>`;
+  h+=`<div class="fgrid">${PC?cols.map(panel).join(''):panel(cols[st.pn],st.pn)}
+    <table class="fm inc"><thead><tr class="hd"><th>수 입</th><td>${n0(income)}</td></tr></thead><tbody>${inc.map(i=>`<tr><th><button class="nm" data-rec="${i.id}"><span>${esc(itemName(i))}</span></button></th>${num(act[i.id]||0,`data-rec="${i.id}"`)}</tr>`).join('')}</tbody></table></div>`;
+  if(none.length)h+=`<button class="fnone" ${canRec()?'id="npick"':'disabled'}><span>순위를 안 정한 항목 ${none.length}개 (쓴 돈 ${won(sumA(none))})</span>${canRec()?'<b>순위 정하기</b>':''}</button>`;
+  $('#bud').innerHTML=h+fixedHtml()+fundsHtml();
 }
 $('#bud').onclick=e=>{
   if(e.target.closest('[data-t]')){st.fxOpen=!st.fxOpen;renderBudget();return}
   if(e.target.closest('[data-fd]')){st.fdOpen=!st.fdOpen;renderBudget();return}
   const b=e.target.closest('button');if(!b)return;
   if(fxClick(e))return;
+  const d=b.dataset;
   if(b.id==='mkBud'){makeBudget(b);return}
-  if(b.dataset.pv){st.byPrio=b.dataset.pv==='1';renderBudget();return}
-  if(b.dataset.o){st.open[b.dataset.o]=!st.open[b.dataset.o];renderBudget();return}
-  if(b.dataset.b)editBudget(item(b.dataset.b));
+  if(b.id==='newBud'){st.mkB=st.book+st.month;renderBudget();return}
+  if(b.id==='npick'){pickPrio();return}
+  if(d.pv){st.byPrio=d.pv==='1';st.pn=0;try{localStorage.setItem('fin_view',d.pv)}catch(x){}renderBudget();return}
+  if(d.pi){st.pn=Number(d.pi);renderBudget();return}
+  if(d.go){const n=document.querySelectorAll('#bud [data-pi]').length;st.pn=(st.pn+Number(d.go)+n)%n;renderBudget();return}
+  if(d.o){st.open[d.o]=!st.open[d.o];renderBudget();return}
+  if((d.rec||d.c||d.b)&&moving())return;
+  if(d.rec){recDlg(d.rec.split(','));return}
+  if(d.c){editCell(b,item(d.c));return}
+  if(d.b)editBudget(item(d.b));
 };
+// 예산 칸을 누르면 그 자리에서 고친다. 다른 곳을 누르거나 완료를 누르면 저장
+function editCell(b,i){
+  const why=whyNo(i),fs=(st.data.funds||[]).filter(f=>f.item_id===i.id);
+  if(why){if(fs.length===1&&!i.off)editFund(fs[0].id);else{toast(why,[],3500);if(fs.length){st.fdOpen=true;renderBudget();const x=$('#bud .fx.fd');if(x)x.scrollIntoView({behavior:'smooth',block:'center'})}}return}
+  const td=b.parentNode,month=st.month,book=st.book,old=Number(st.data.budgets[i.id]||0);
+  td.innerHTML=`<input class="ci" data-at="${book+month}" inputmode="numeric" enterkeyhint="done" aria-label="${esc(i.detail||i.middle)} 예산" value="${old||''}">`;
+  const x=td.firstChild;let done=false;x.focus();x.select();
+  const end=keep=>{
+    if(done)return;done=true;const v=keep?money(x.value):old;
+    td.innerHTML=`<button class="nb" data-c="${i.id}">${n0(v)}</button>`;
+    if(v!==old)saveBudget(month,book,i.id,old,v);calm()};
+  x.onblur=()=>{if(document.activeElement!==x)end(true)};   // 다른 창·앱에 다녀오는 것은 다 적은 것이 아니다: 칸을 그대로 두고 돌아와 이어 적는다
+  x.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();x.blur()}else if(e.key==='Escape')end(false)};
+}
+const money=t=>Number(t.replace(/\D/g,'').slice(0,10))||0;
+// 다음 칸을 적는 중이거나 누르고 있는 중이면 그 뒤에 다시 그린다
+let held=false;addEventListener('pointerdown',()=>held=true,true);['pointerup','pointercancel','dragend'].forEach(t=>addEventListener(t,()=>held=false,true));
+const calm=()=>{clearTimeout(calm.h);calm.h=setTimeout(()=>{if(held)calm();else if(st.data&&!$('#bud .ci'))render()},300)};
+// 새 달을 받는 중에는 앞 달 칸이 아직 보인다. 그 칸을 열면 다른 달에 적히므로 막는다
+const moving=()=>{if(!st.want||st.want===st.month)return false;toast('달을 바꾸는 중이에요. 잠시 뒤 다시 눌러 주세요',[],2000);load().catch(x=>{if(token)fail(x,'불러오지 못했어요.')});return true};
+const canRec=area=>scopes().some(s=>s.book===st.book&&(area===undefined||s.area===area));
+/* 예산 저장은 한 줄로 서서 하나씩 보낸다. c.v = 화면에 보일 값, c.ok = 서버에 있는 값.
+   다 보낸 뒤, 실패가 있었거나 그새 옛 정보를 받는 중이었으면 서버 값을 새로 받는다 */
+const BQ={p:Promise.resolve(),n:0,bad:false,c:{}};
+function saveBudget(month,book,id,old,v){
+  const k=[book,month,id].join(),c=BQ.c[k]=BQ.c[k]||{ok:old,n:0},who=token;c.v=v;c.n++;BQ.n++;
+  const put=()=>{if(token===who&&st.month===month&&F.qd[book])F.qd[book].budgets[id]=c.v};put();
+  BQ.p=BQ.p.then(async()=>{
+    if(token===who)try{await rpc('fin_set_budget',{p_month:month,p_item:id,p_amount:v,p_book:book});c.ok=v;F.hist={}}
+    catch(e){BQ.bad=true;if(token)fail(e);if(c.n===1)c.v=c.ok}
+    put();if(!--c.n)delete BQ.c[k];
+    if(--BQ.n)return;
+    const again=BQ.bad||(loadAll.n||0)>(loadAll.ok||0);BQ.bad=false;
+    if(token!==who)return;
+    if(again){loadAll.ok=(loadAll.n||0)+1;await reload()}
+    calm()});
+}
+// 실지출(수입) 칸을 누르면 그 항목에 적힌 기록이 나온다. 눌러서 고치고, 여기서 바로 더 적는다
+function recDlg(ids){
+  const l=ids.map(item).filter(Boolean),i=l[0];if(!i)return;
+  const es=st.data.entries.filter(e=>ids.includes(e.item_id)).sort((a,b)=>a.date<b.date?1:-1),one=l.length===1&&!i.off&&canRec(i.area||'');
+  $('#form').innerHTML=`<b>${esc(l.length>1?i.middle:i.detail?i.middle+' · '+i.detail:i.middle)} · ${mon()}월에 ${i.kind==='수입'?'들어온':'쓴'} 돈 ${won(es.reduce((s,e)=>s+Number(e.amount),0))}</b>
+   <div class="recs">${es.map(e=>{const x=item(e.item_id)||{};return `<button type="button" class="ent" data-e="${e.id}"><span>${esc(e.date.slice(5).replace('-','/'))}<small>${esc([l.length>1?x.detail:'',e.memo,e.by].filter(Boolean).join(' · '))}</small></span><b>${won(e.amount)}</b></button>`}).join('')||`<p style="color:var(--sub);margin:8px 0">${mon()}월에 적은 내역이 없어요</p>`}</div>
+   <div class="btns"><button type="button" id="f-c">닫기</button>${one?`<button type="button" class="ok" id="f-n">＋ 적기</button>`:''}</div>`;
+  $('#form').onsubmit=e=>e.preventDefault();$('#f-c').onclick=closeDlg;
+  $('#form').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>editEntry(st.data.entries.find(x=>x.id===b.dataset.e)));
+  if(one)$('#f-n').onclick=()=>{
+    const sc=scopes().find(s=>s.book===st.book&&s.area===(i.area||''));if(!sc){toast(NO_SCOPE,[],4000);return}
+    const see=st.month.slice(0,7);closeDlg();openRec(i.kind);F.bk=bookName(st.book);F.area=sc.name;F.item=i;
+    // 날짜는 보고 있던 달에 맞춘다: 이달·앞달은 오늘, 지난달은 말일. 식비 주차는 그 주 안의 날. 이 기록이 끝나면 오늘로 돌아온다
+    const t=today(),now=t.slice(0,7),last=new Date(Number(see.slice(0,4)),Number(see.slice(5)),0).getDate(),w=isWeek(i)?parseInt(i.detail):0;
+    let d=st.date.slice(0,7)===see&&see<=now?st.date:see<now?see+'-'+last:t;
+    if(w&&see>now)F.item=weekItem(d)||i;
+    else if(w&&Math.ceil(Number(d.slice(8))/7)!==w)d=see+'-'+pad(see===now&&w*7-6>Number(t.slice(8))?w*7-6:Math.min(w*7,last));
+    if(d!==st.date){st.date=d;F.tmpDate=d!==t;renderDate()}
+    if(d!==t)toast('날짜를 '+Number(d.slice(5,7))+'월 '+Number(d.slice(8))+'일로 넣어 두었어요. 실제 날짜와 다르면 위에서 고쳐 주세요',[],3500);
+    renderFlow()};
+  $('#dlg').classList.add('on');
+}
+// 순위를 안 정한 항목을 한 창에서 고른다
+function pickPrio(){
+  const l=items().filter(i=>i.kind==='지출'&&!i.prio&&(!i.off||st.data.entries.some(e=>e.item_id===i.id)));if(!l.length){closeDlg();return}
+  $('#form').innerHTML=`<b>순위 정하기</b><div class="recs">${l.map(i=>`<div class="pp"><span>${esc(i.detail?i.middle+' · '+i.detail:i.middle)}<small>${esc(i.bucket)}</small></span><div>${[1,2,3,4].map(n=>`<button type="button" class="tg p${n}" data-i="${i.id}" data-n="${n}">${PRIO[n].slice(2)}</button>`).join('')}</div></div>`).join('')}</div>
+   <div class="btns"><button type="button" id="f-c">닫기</button></div>`;
+  $('#form').onsubmit=e=>e.preventDefault();$('#f-c').onclick=closeDlg;
+  $('#form').querySelectorAll('[data-n]').forEach(b=>b.onclick=async()=>{if(st.busy)return;st.busy=true;const i=item(b.dataset.i),n=Number(b.dataset.n);
+    try{await rpc('fin_item_prio',{p_book:st.book,p_id:i.id,p_prio:n});i.prio=n;F.hist={}}catch(x){st.busy=false;fail(x);return}
+    st.busy=false;renderBudget();if($('#dlg').classList.contains('on')&&$('#form [data-n]'))pickPrio()});   // 그새 닫았으면 다시 열지 않는다
+  $('#dlg').classList.add('on');
+}
 // 쓴 돈을 그대로 다음 달 예산으로 넣는다. 그 뒤 항목을 눌러 고친다(2026-12-24)
 async function makeBudget(b){
   if(!b.dataset.sure){b.dataset.sure=1;b.textContent=(st.month.slice(0,7)>=today().slice(0,7)?'오늘까지 쓴 돈으로 만들어요. ':'')+'한 번 더 눌러 주세요';return}
   if(st.busy)return;st.busy=true;b.disabled=true;
-  try{const n=await rpc('fin_budget_from_month',{p_book:st.book,p_month:st.month});F.hist={};toast(n?'다음 달 예산안을 만들었어요. 화면을 다음 달로 넘긴 뒤 항목을 누르면 예산을 고칠 수 있어요':'이 달에 쓴 돈이 없어서 만들지 않았어요',[],4000)}
+  try{const n=await rpc('fin_budget_from_month',{p_book:st.book,p_month:st.month});F.hist={};toast(n?`${mon()%12+1}월 예산안을 만들었어요. 화면을 ${mon()%12+1}월로 넘긴 뒤 예산 금액을 누르면 고칠 수 있어요`:mon()+'월에 쓴 돈이 없어서 만들지 않았어요',[],4000)}
   catch(x){fail(x,'만들지 못했어요.')}
   st.busy=false;if(st.data)renderBudget();
 }
 function editBudget(i){
   // 비율 항목과 이달 계획이 있는 항목은 예산을 여기서 못 고친다. 우선순위는 어느 항목이든 고른다(2026-12-24)
-  const no=i.off?'숨긴 항목이라 예산이 없어요':i.rate?'이 예산은 다른 항목의 예산으로 자동 계산돼요':(st.data.funds||[]).some(f=>f.item_id===i.id)?'이 예산은 「사역비·교육비·빚」 칸에 적은 이달 계획을 모두 더한 금액이에요. 금액은 그 칸에서 고쳐 주세요':'';
-  const old=Number(st.data.budgets[i.id]||0);
+  const no=whyNo(i);
+  const old=Number(st.data.budgets[i.id]||0),month=st.month,book=st.book;   // 창을 연 때의 달·장부에 저장한다
   $('#form').innerHTML=`<b>${esc(i.detail?i.middle+' · '+i.detail:i.middle)}</b>${no?`<p style="margin:0;font-size:14px;color:var(--sub)">${no}</p>`:`<label>${Number(st.month.slice(5,7))}월 예산<input id="f-b" inputmode="numeric" value="${old}"></label>`}
    <label>우선순위 (바꾸면 다른 달도 같이 바뀌어요)<select id="f-pr">${PRIO.map((n,k)=>`<option value="${k}"${k===(i.prio||0)?' selected':''}>${n}</option>`).join('')}</select></label>
    <div class="btns"><button type="button" id="f-c">닫기</button><button class="ok">저장</button></div>`;
   $('#f-c').onclick=closeDlg;
   $('#form').onsubmit=async e=>{e.preventDefault();if(st.busy)return;st.busy=true;
-    const pr=Number($('#f-pr').value),v=no?old:Number($('#f-b').value.replace(/\D/g,''))||0;
-    try{if(v!==old)await rpc('fin_set_budget',{p_month:st.month,p_item:i.id,p_amount:v,p_book:st.book});
-      if(pr!==(i.prio||0)){await rpc('fin_item_prio',{p_book:st.book,p_id:i.id,p_prio:pr||null});F.hist={}}
+    const pr=Number($('#f-pr').value),v=no?old:money($('#f-b').value);
+    try{await BQ.p;if(v!==old)await rpc('fin_set_budget',{p_month:month,p_item:i.id,p_amount:v,p_book:book});
+      if(pr!==(i.prio||0)){await rpc('fin_item_prio',{p_book:book,p_id:i.id,p_prio:pr||null});F.hist={}}
     }catch(x){st.busy=false;fail(x);if(v!==old)await reload();return}
     st.busy=false;closeDlg();await reload()};
   $('#dlg').classList.add('on');
@@ -1113,7 +1245,7 @@ $('#books').onclick=async e=>{const b=e.target.dataset.b;if(!b||b===st.book)retu
 const viewTrail=[];   // 뒤로 가기용: 지나온 화면
 function show(v,back){
   if(!back&&st.view&&st.view!==v&&st.view!=='rec'){viewTrail.push(st.view);if(viewTrail.length>20)viewTrail.shift()}
-  if(v!=='rec')st.back=v;st.view=v;
+  if(v!=='rec')st.back=v;st.view=v;document.body.classList.toggle('vb',v==='bud');
   document.querySelectorAll('.scroll').forEach(x=>x.scrollTop=0);   // 어느 창이든 열면 맨 위부터(2026-11-06 룡)
   document.querySelectorAll('main').forEach(m=>m.classList.toggle('on',m.id==='v-'+v));
   if(!QUICK&&me){$('#fab').hidden=v==='rec';$('#nav').hidden=v==='rec';$('#recClose').hidden=v!=='rec'}
