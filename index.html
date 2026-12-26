@@ -692,7 +692,10 @@ function editFund(id){
     try{await rpc('fin_fund_delete',{p_book:st.book,p_id:f.id});closeDlg();await reload();toast(f.name+' 지웠어요 (지난 기록은 그대로)',[],2500)}catch(x){fail(x,'지우지 못했어요.')}};
   $('#form').onsubmit=async e=>{e.preventDefault();if(st.busy)return;st.busy=true;   // 「저장」을 두 번 눌러도 한 줄(2026-12-26)
     // 잔액을 안 고쳤으면 안 보낸다: 더 갚아 빼기가 된 잔액이 저장만 눌러도 뒤집히던 일
-    try{await rpc('fin_fund_save',{p_book:st.book,p_id:f?f.id:null,p_item:$('#fd-i').value,p_name:$('#fd-n').value,p_due:$('#fd-d').value.trim(),p_start:n('#fd-s')||0,p_balance:f&&$('#fd-b').value===num(f.balance)?null:n('#fd-b'),p_monthly:n('#fd-m')||0,p_plan:$('#fd-p').value.trim(),p_interest:$('#fd-r').value.trim()})}catch(x){st.busy=false;fail(x);return}
+    const p={p_book:st.book,p_id:f?f.id:null,p_item:$('#fd-i').value,p_name:$('#fd-n').value,p_due:$('#fd-d').value.trim(),p_start:n('#fd-s')||0,p_balance:f&&$('#fd-b').value===num(f.balance)?null:n('#fd-b'),p_monthly:n('#fd-m')||0,p_plan:$('#fd-p').value.trim(),p_interest:$('#fd-r').value.trim()};
+    try{await rpc('fin_fund_save',p)}catch(x){st.busy=false;fail(x);return}
+    // 새로 받기 전에 같은 줄을 다시 열어도 방금 고친 값이 보이게(옛 값으로 되돌려 저장되던 일, 2026-12-27)
+    if(f)Object.assign(f,{item_id:p.p_item,name:p.p_name,due:p.p_due,interest:p.p_interest,start:p.p_start,balance:p.p_balance==null?f.balance:p.p_balance,monthly:p.p_monthly,plan:p.p_plan});
     st.busy=false;closeDlg();await reload();toast('저장했어요',[],1500)};
   $('#dlg').classList.add('on');
 }
@@ -857,7 +860,9 @@ function editFixed(bk,id){
     const day=Number($('#fx-d').value.replace(/\D/g,''))||null,amt=Number($('#fx-a').value.replace(/\D/g,''))||0;
     if(day&&(day<1||day>31)){toast('날짜는 1~31일',[],2000);return}
     if(st.busy)return;st.busy=true;
-    try{await rpc('fin_fixed_save',{p_book:bk,p_id:f?f.id:null,p_name:$('#fx-n').value,p_item:$('#fx-i').value,p_day:day,p_amount:f&&f.loan?f.amount||0:amt,p_account:$('#fx-c').value.trim()})}catch(x){st.busy=false;fail(x);return}
+    const p={p_book:bk,p_id:f?f.id:null,p_name:$('#fx-n').value,p_item:$('#fx-i').value,p_day:day,p_amount:f&&f.loan?f.amount||0:amt,p_account:$('#fx-c').value.trim()};
+    try{await rpc('fin_fixed_save',p)}catch(x){st.busy=false;fail(x);return}
+    if(f)Object.assign(d.fixed.find(x=>x.id===id),{name:p.p_name,item_id:p.p_item,day:p.p_day,amount:p.p_amount,account:p.p_account});   // 위 빚 줄과 같다
     st.busy=false;closeDlg();await reload();toast('저장했어요',[],1500)};
   $('#dlg').classList.add('on');
 }
