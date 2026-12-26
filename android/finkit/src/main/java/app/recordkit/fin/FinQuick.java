@@ -48,7 +48,6 @@ public abstract class FinQuick extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);   // 로그인·장부 기억은 본 앱과 같은 저장소를 쓴다
-        s.setCacheMode(WebSettings.LOAD_NO_CACHE);   // 사이트를 고치면 바로 새 화면(지출 창만 옛 화면이 남던 일, 2026-11-03)
         web.addJavascriptInterface(new Bridge(), "Android");
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -85,6 +84,7 @@ public abstract class FinQuick extends Activity {
         });
 
         String kind = getIntent().getStringExtra(EXTRA_KIND);
+        // 주소 끝 t = 화면은 늘 새로 받는다(지출 창만 옛 화면이 남던 일, 2026-11-03). 글꼴은 폰에 둔 것을 쓴다(열 때마다 글꼴 10개를 다시 받던 일, 2026-12-26)
         String url = FinScreen.BASE + "?quick=1" + ("수입".equals(kind) ? "&kind=%EC%88%98%EC%9E%85" : "") + "&t=" + System.currentTimeMillis();
         web.loadUrl(url);
 
