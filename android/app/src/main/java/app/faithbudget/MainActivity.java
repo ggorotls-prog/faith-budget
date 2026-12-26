@@ -35,7 +35,7 @@ public class MainActivity extends app.recordkit.fin.FinScreen {
             if (latest > 0 && latest <= BuildConfig.VERSION_CODE) Updater.clearNotice(getApplicationContext());
             if (latest <= BuildConfig.VERSION_CODE) return;
             if (!Updater.canInstall(this)) { runOnUiThread(this::askInstallPermission); return; }
-            if (retry) { Updater.checkAndInstall(getApplicationContext(), true, true); return; }
+            if (retry) { Updater.checkAndInstall(getApplicationContext()); return; }
             if (!Updater.askedRecently(getApplicationContext(), latest)) runOnUiThread(this::askUpdate);
         }).start();
     }
