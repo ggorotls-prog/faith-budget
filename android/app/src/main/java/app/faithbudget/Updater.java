@@ -58,11 +58,6 @@ final class Updater {
         return ctx.getPackageManager().canRequestPackageInstalls();
     }
 
-    // 확인해서 새 버전이면 받아서 설치까지. 백그라운드에서 부른다.
-    static void checkAndInstall(Context ctx, boolean force) {
-        checkAndInstall(ctx, force, false);
-    }
-
     // 앱을 안 보고 있을 때(15분 확인): 설치하지 않고 새 버전이 있다고 알린다.
     // 설치될 때까지 15분마다 본다: 알림이 떠 있으면 그대로 두고, 지워졌으면 다시 띄운다(2026-11-16 룡 「업뎃되면 알림으로 업뎃하세요 뜨게」).
     static void notifyIfNew(Context ctx) {
@@ -144,24 +139,17 @@ final class Updater {
         return false;
     }
 
-    // retry: 사장님이 자동 차단을 끄고 돌아왔을 때. 앞서 막힌 기록과 상관없이 바로 설치한다.
-    static void checkAndInstall(Context ctx, boolean force, boolean retry) {
+    // 「업데이트」를 누르고 (자동 차단을 끄고) 돌아왔을 때: 받아서 바로 설치한다. 백그라운드에서 부른다.
+    static void checkAndInstall(Context ctx) {
         synchronized (LOCK) {
             try {
                 Net.Result r = Net.get("/app/version.json?t=" + System.currentTimeMillis());
-                if (r.status != 200) { if (retry) tellFail(ctx, "새 버전 정보를 못 받았어요"); return; }
+                if (r.status != 200) { tellFail(ctx, "새 버전 정보를 못 받았어요"); return; }
                 JSONObject v = new JSONObject(r.body);
                 int code = v.optInt("versionCode", 0);
                 if (code <= BuildConfig.VERSION_CODE) return;
 
                 SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-                // 같은 버전을 1시간 안에 또 받지 않는다(설치 확인을 기다리는 중일 수 있음)
-                // 같은 버전은 다시 시작하지 않는다: 앱을 열 때는 10분, 15분 확인 때는 1시간 동안.
-                // (2026-10-18 고침: 업데이트 창이 닫힐 때마다 처음부터 다시 시작해서 창이 계속 떴음)
-                long wait = force ? 600_000 : 3600_000;
-                if (!retry && p.getInt("tried", 0) == code && System.currentTimeMillis() - p.getLong("at", 0) < wait) return;
-                // 설치하다 실패한 버전은 이유를 알린 뒤 1시간 동안 다시 하지 않는다
-                if (!retry && p.getInt("failed", 0) == code && System.currentTimeMillis() - p.getLong("failedAt", 0) < 3600_000) return;
                 p.edit().putInt("tried", code).putLong("at", System.currentTimeMillis()).apply();
 
                 if (!canInstall(ctx)) {
@@ -174,7 +162,7 @@ final class Updater {
                 if (apk == null || !v.optString("sha256").equalsIgnoreCase(sha256(apk))) { tellFail(ctx, "새 버전을 다 받지 못했어요"); return; }
                 install(ctx, apk);
             } catch (Exception e) {
-                if (retry) tellFail(ctx, "새 버전을 받다가 끊겼어요");
+                tellFail(ctx, "새 버전을 받다가 끊겼어요");
             }
         }
     }
