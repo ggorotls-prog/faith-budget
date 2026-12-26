@@ -606,7 +606,7 @@ function cardDlg(){
     const D=Number($('#c-d').value)||null,a=Number($('#c-s').value.replace(/\D/g,''))||0;
     let pay=null;if(a&&D){if(a===Number(c.start)&&c.start_pay)pay=c.start_pay;else{const[y,m]=cardNext(D);pay=ymKey(y,m)+'-'+pad(D)}}
     if(a&&!D){toast('결제일을 골라 주세요',[],2000);return}
-    try{await rpc('fin_card_set',{p_book:st.book,p_day:D,p_start:a,p_start_pay:pay});closeDlg();await load();toast('저장했습니다',[],1500)}catch(x){fail(x)}};
+    try{await rpc('fin_card_set',{p_book:st.book,p_day:D,p_start:a,p_start_pay:pay});closeDlg();await reload();toast('저장했습니다',[],1500)}catch(x){fail(x)}};
   $('#dlg').classList.add('on');
 }
 function renderCardPick(show){
@@ -704,11 +704,11 @@ function editFund(id){
   $('#f-c').onclick=closeDlg;
   const n=sel=>{const v=$(sel).value.replace(/\D/g,'');return v===''?null:Number(v)};
   if($('#fd-x'))$('#fd-x').onclick=async e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='한 번 더 누르면 지워요';return}
-    try{await rpc('fin_fund_delete',{p_book:st.book,p_id:f.id});closeDlg();await loadAll();render();toast(f.name+' 지웠어요 (지난 기록은 그대로)',[],2500)}catch(x){fail(x,'지우지 못했어요.')}};
+    try{await rpc('fin_fund_delete',{p_book:st.book,p_id:f.id});closeDlg();await reload();toast(f.name+' 지웠어요 (지난 기록은 그대로)',[],2500)}catch(x){fail(x,'지우지 못했어요.')}};
   $('#form').onsubmit=async e=>{e.preventDefault();if(st.busy)return;st.busy=true;   // 「저장」을 두 번 눌러도 한 줄(2026-12-26)
     // 잔액을 안 고쳤으면 안 보낸다: 더 갚아 빼기가 된 잔액이 저장만 눌러도 뒤집히던 일
     try{await rpc('fin_fund_save',{p_book:st.book,p_id:f?f.id:null,p_item:$('#fd-i').value,p_name:$('#fd-n').value,p_due:$('#fd-d').value.trim(),p_start:n('#fd-s')||0,p_balance:f&&$('#fd-b').value===num(f.balance)?null:n('#fd-b'),p_monthly:n('#fd-m')||0,p_plan:$('#fd-p').value.trim(),p_interest:$('#fd-r').value.trim()});
-      closeDlg();await loadAll();render();toast('저장했어요',[],1500)}catch(x){fail(x)}
+      closeDlg();await reload();toast('저장했어요',[],1500)}catch(x){fail(x)}
     st.busy=false};
   $('#dlg').classList.add('on');
 }
@@ -870,13 +870,13 @@ function editFixed(bk,id){
   $('#f-c').onclick=closeDlg;
   if($('#f-cp'))$('#f-cp').onclick=async()=>{try{await navigator.clipboard.writeText(f.account);toast('복사했어요',[],1500)}catch(x){const r=document.createRange();r.selectNodeContents($('#accTxt'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);toast('글자를 길게 눌러 복사해 주세요',[],2500)}};
   if($('#fx-x'))$('#fx-x').onclick=async e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='한 번 더 누르면 지워요';return}
-    try{await rpc('fin_fixed_delete',{p_book:bk,p_id:f.id});closeDlg();await loadAll();render();toast(f.name+' 지웠어요 (지난 기록은 그대로)',[],2500)}catch(x){fail(x,'지우지 못했어요.')}};
+    try{await rpc('fin_fixed_delete',{p_book:bk,p_id:f.id});closeDlg();await reload();toast(f.name+' 지웠어요 (지난 기록은 그대로)',[],2500)}catch(x){fail(x,'지우지 못했어요.')}};
   $('#form').onsubmit=async e=>{e.preventDefault();if(!can)return;
     const day=Number($('#fx-d').value.replace(/\D/g,''))||null,amt=Number($('#fx-a').value.replace(/\D/g,''))||0;
     if(day&&(day<1||day>31)){toast('날짜는 1~31일',[],2000);return}
     if(st.busy)return;st.busy=true;
     try{await rpc('fin_fixed_save',{p_book:bk,p_id:f?f.id:null,p_name:$('#fx-n').value,p_item:$('#fx-i').value,p_day:day,p_amount:f&&f.loan?f.amount||0:amt,p_account:$('#fx-c').value.trim()});
-      closeDlg();await loadAll();render();toast('저장했어요',[],1500)}catch(x){fail(x)}
+      closeDlg();await reload();toast('저장했어요',[],1500)}catch(x){fail(x)}
     st.busy=false};
   $('#dlg').classList.add('on');
 }
