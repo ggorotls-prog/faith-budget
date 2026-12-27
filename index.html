@@ -436,7 +436,7 @@ const bigBtn=(attr,text,cls='')=>`<button class="${cls}" ${attr}>${esc(text)}</b
 const LV=['bucket','middle','detail'];
 const myBooks=()=>[...new Set(scopes().map(s=>bookName(s.book)))].filter(b=>scopes().some(s=>bookName(s.book)===b&&itemsOf(s).length));
 const coScopes=(bk=F.bk||'기업')=>scopes().filter(s=>bookName(s.book)===bk&&itemsOf(s).length);
-function startFlow(){if(F.pid||F.tmpDate){st.date=today();renderDate()}F.tmpDate=false;F.pid=null;F.req=null;F.unsure=false;F.last=null;F.card=null;F.cardHint=0;F.fund=undefined;F.bk=null;F.bkAuto=false;F.area=null;F.areaAuto=false;F.path=[];F.item=null;F.amtOk=false;st.amount='';$('#memo').value='';renderFlow()}
+function startFlow(){if(F.pid||F.tmpDate){st.date=today();renderDate()}F.tmpDate=false;F.pid=null;F.req=null;F.unsure=false;F.last=null;F.card=null;F.cardHint=0;F.fund=undefined;F.bk=null;F.bkAuto=false;F.area=null;F.areaAuto=false;F.path=[];F.item=null;F.fav=false;F.wait=false;F.amtOk=false;st.amount='';$('#memo').value='';renderFlow()}
 // 지금 자리에서 고를 것: {lv, opts} 또는 항목이 정해지면 F.item을 채운다
 function resolve(){
   // 위젯은 가정|기업을 늘 묻고, 앱은 위쪽 가정|기업 버튼에서 고른 장부를 그대로 쓴다(2026-11-06 룡)
@@ -493,7 +493,8 @@ function renderFlow(){
     h=`<h4>${title}</h4><div class="bb two">${r.opts.map(o=>{const one=r.c.filter(i=>(i[r.lv]||'')===o);
       const t=o||'그 밖에';const lbl=one.length===1&&isLC(one[0])?'수당 (통장에 들어온 돈)':one.length===1&&isWeek(one[0])?'식비':t;
       return bigBtn(`data-v="${esc(o)}"`,lbl)}).join('')}</div>`}
-  const lp=['book','area','pick'].includes(step)?lastPick():null;
+  const lp=['book','area','pick'].includes(step)?lastPick():null,fav=!lp&&['book','area','pick'].includes(step)?favItems():[];
+  if(fav.length)h=`<h4>자주 쓰는 항목</h4><div class="bb two">${fav.map(x=>`<button class="fav" data-fav="${esc(x.it.id)}">${esc(itemName(x.it))}${x.sc.name==='가정'?'':`<small style="display:block;font-size:13px;font-weight:500">${esc(x.sc.name)}</small>`}</button>`).join('')}</div><h5 class="sub">다른 항목이면 아래에서 골라요</h5>`+h;
   if(lp)h=`<h4>지난번 이 가게</h4><div class="bb"><button class="fav" data-last="1">${esc(lp.sc.name+' › '+itemName(lp.it))}<small style="display:block;font-size:13px;font-weight:500">눌러서 바로 저장</small></button></div><h5 class="sub">다른 항목이면 아래에서 골라요</h5>`+h;
   $('#flow').innerHTML=h;
   if(step==='amount')renderAmount();
@@ -518,8 +519,21 @@ function pendApply(p){
   renderFlow();
   // 같은 가게로 전에 기록한 항목이 있으면 맨 위 큰 버튼 하나로(2026-11-17 룡). 서버 함수가 아직 없으면 지금처럼
   const pid=F.pid;
-  if(p.name)rpc('fin_last_item',{p_name:p.name}).then(r=>{if(F.pid!==pid||!r||F.item)return;F.last=r;renderFlow()}).catch(e=>console.error(e));
+  // 답을 기다리는 동안 자주 쓰는 항목은 안 보이고, 답이 와서 자리가 바뀐 직후 0.4초는 안 눌린다(2026-12-27: 누르려던 것과 다른 항목으로 바로 저장되던 틈)
+  const got=r=>{if(F.pid!==pid)return;F.wait=false;if(F.item)return;if(r)F.last=r;else if(!favItems().length)return;F.shift=Date.now();renderFlow()};
+  if(p.name){F.wait=true;renderFlow();rpc('fin_last_item',{p_name:p.name}).then(got).catch(e=>{console.error(e);got(null)})}
 }
+// 자주 쓰는 지출 항목 넷(2026-12-27 룡 「추천대로」: 6번 누르던 것을 4번으로). 서버가 주는 최근 90일 횟수(usage)로 고른다. 두 번 이상 쓴 것만.
+// 아직 아무것도 안 고른 첫 자리에서만 보인다. 앱은 위에서 고른 장부 것만, 위젯은 내 장부 모두. 자리는 횟수가 아니라 항목 차례(손이 외우게)
+function favItems(){
+  if(st.kind!=='지출'||F.wait||F.item||F.path.some(p=>!p.auto)||(F.bk&&!F.bkAuto)||(F.area&&F.area!=='가정'&&!F.areaAuto))return[];
+  const l=[];
+  scopes().forEach(sc=>{if(F.bk&&bookName(sc.book)!==F.bk)return;const u=(F.qd[sc.book]||{}).usage||{};let wk=0;
+    itemsOf(sc).forEach(it=>{const n=Number(u[it.id])||0;if(isWeek(it)){wk+=n;return}if(n>1)l.push({sc,it,n})});
+    const w=wk>1&&weekOf(itemsOf(sc),st.date);if(w)l.push({sc,it:w,n:wk})});   // 식비는 주차를 합쳐 하나로, 누르면 그날 주차
+  return l.sort((a,b)=>b.n-a.n).slice(0,4).sort((a,b)=>(a.it.sort||0)-(b.it.sort||0));
+}
+const weekOf=(its,date)=>{const w=Math.ceil(Number(date.slice(8))/7)+'주차';return its.find(i=>isWeek(i)&&i.detail===w)};
 function lastPick(){
   const l=F.last;if(!l||!F.pid)return null;
   const its=(F.qd[l.book]||{}).items||[];let it=its.find(i=>i.id===l.item);if(!it||it.kind!==st.kind)return null;
@@ -602,9 +616,10 @@ function renderCardPick(show){
 }
 $('#cardPick').onclick=e=>{const b=e.target.closest('[data-cd]');if(!b)return;F.card=Number(b.dataset.cd)||null;renderCardPick(true)};
 $('#flow').onclick=e=>{
-  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  const b=e.target.closest('button');if(!b||Date.now()-F.shift<400)return;const d=b.dataset;
   if(d.no){toast(d.no+' 장부는 결제권이 있는 사람만 기록해요. '+NO_SCOPE,[],4000);return}
   if(d.last){const lp=lastPick();if(lp){F.bk=bookName(lp.sc.book);F.bkAuto=false;F.area=lp.sc.name;F.areaAuto=false;F.path=[];F.item=lp.it;if(fundsOf(lp.it).length)renderFlow();else{if(F.cardHint&&F.bk==='가정'&&st.kind==='지출')F.card=1;save()}}return}
+  if(d.fav){const x=favItems().find(x=>x.it.id===d.fav);if(x){F.bk=bookName(x.sc.book);F.bkAuto=false;F.area=x.sc.name;F.areaAuto=false;F.path=[];F.item=x.it;F.fav=true;renderFlow()}return}
   if(d.bk!==undefined){F.bk=d.bk;F.bkAuto=false;renderFlow();return}
   if(d.area!==undefined){F.area=d.area;F.areaAuto=false;renderFlow();return}
   if(d.v!==undefined){F.path.push({v:d.v,auto:false});renderFlow();return}
@@ -613,6 +628,7 @@ $('#flow').onclick=e=>{
 $('#back').onclick=()=>{
   if(st.busy)return;   // 저장하는 중에는 되돌리지 않는다(2026-12-24)
   F.item=null;F.fund=undefined;
+  if(F.fav){F.fav=false;F.bk=null;F.bkAuto=false;F.area=null;F.path=[];renderFlow();return}   // 자주 쓰는 항목에서 왔으면 그 첫 자리로
   while(F.path.length&&F.path[F.path.length-1].auto)F.path.pop();
   if(F.path.length)F.path.pop();
   else if(F.bk!=='가정'&&F.area&&!F.areaAuto){F.area=null}
@@ -633,7 +649,7 @@ $('#keys').innerHTML=['1','2','3','C','4','5','6','지움','7','8','9','00','0',
 $('#keys').onclick=e=>{const k=e.target.dataset.k;if(k)press(k)};
 $('#nextBtn').onclick=()=>{if(!st.amount){const a=$('#amt');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');toast('금액을 눌러 주세요',[],1500);return}F.amtOk=true;renderFlow()};
 $('#k-out').onclick=()=>setKind('지출');$('#k-in').onclick=()=>setKind('수입');
-$('#date').onchange=e=>{if(e.target.value){st.date=e.target.value;renderDate();if(F.item&&isWeek(F.item)){if(F.path.length)F.item=null,F.path=F.path.slice(0,2);else F.item=weekItem(st.date)||F.item}renderFlow()}};
+$('#date').onchange=e=>{if(e.target.value){st.date=e.target.value;renderDate();if(F.item&&isWeek(F.item)){if(F.path.length)F.item=null,F.path=F.path.slice(0,2);else F.item=weekOf(itemsOf(scopeOf(F.area)),st.date)||F.item}renderFlow()}};
 $('#saveBtn').onclick=save;
 $('#fundPick').onclick=e=>{const b=e.target.closest('[data-fund]');if(!b)return;F.fund=b.dataset.fund||null;renderFlow()};
 $('#memo').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();save()}};
@@ -1286,7 +1302,7 @@ function renderBooks(){
   const bs=me.books||[];const el=$('#books');el.hidden=bs.length<2;
   el.innerHTML=bs.map(b=>`<button data-b="${b.id}" class="${b.id===st.book?'on':''}">${esc(b.name)}</button>`).join('');
 }
-$('#books').onclick=async e=>{const b=e.target.dataset.b;if(!b||b===st.book)return;st.book=b;F.bk=null;F.area=null;F.path=[];F.item=null;st.fxOpen=null;try{localStorage.setItem('fin_book',b)}catch(x){}renderBooks();st.data=F.qd[b]||st.data;render();show(st.view==='rec'?'rec':PC?'dash':'list')};
+$('#books').onclick=async e=>{const b=e.target.dataset.b;if(!b||b===st.book)return;st.book=b;F.bk=null;F.area=null;F.path=[];F.item=null;F.fav=false;st.fxOpen=null;try{localStorage.setItem('fin_book',b)}catch(x){}renderBooks();st.data=F.qd[b]||st.data;render();show(st.view==='rec'?'rec':PC?'dash':'list')};
 const viewTrail=[];   // 뒤로 가기용: 지나온 화면
 function show(v,back){
   if(!back&&st.view&&st.view!==v&&st.view!=='rec'){viewTrail.push(st.view);if(viewTrail.length>20)viewTrail.shift()}
