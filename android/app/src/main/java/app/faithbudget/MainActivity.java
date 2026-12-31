@@ -12,6 +12,18 @@ import android.provider.Settings;
 // 화면·새로 불러오기·뒤로 가기는 원본 한 벌 finkit의 FinScreen(라이프 RPG 👛 지갑 장부와 같이 씀, 2026-11-15 룡 「하나로 모으자」).
 // 여기에는 이 앱만의 것: 새 버전 확인(스스로 업데이트)·알림 권한.
 public class MainActivity extends app.recordkit.fin.FinScreen {
+    // 시험만: 예시 화면 열기
+    private void shot(android.content.Intent i) {
+        String n = i == null ? null : i.getStringExtra("shot");
+        if (n != null) web.postDelayed(() -> web.loadUrl("file:///android_asset/shot/" + n + ".html"), 2500);
+    }
+
+    @Override
+    protected void onNewIntent(android.content.Intent i) { super.onNewIntent(i); shot(i); }
+
+    @Override
+    protected void onPostCreate(android.os.Bundle b) { super.onPostCreate(b); shot(getIntent()); }
+
     static volatile boolean visible; // 업데이트 확인 화면을 바로 띄울지
     private boolean backFromSecurity; // 「업데이트」를 눌러 보안 화면에 갔다 왔는지
 
