@@ -8,7 +8,8 @@
 <title>재정 기록</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<!-- 글꼴은 늦게 와도 화면이 먼저 뜬다(2026-12-31): 화면을 막지 않게 받아 두고, 오면 입힌다 -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <style>
 /* 기록 앱 공통 바탕(브랜드 가이드 「기록 앱 화면」, 2026-11-11): 바탕·카드·글자·선·글꼴은 네 기록 앱이 같고, 포인트 색만 앱마다 다르다. */
 /* 머리 면·흰 알약·둥근 카드는 건강·영성 기록과 같은 뼈대, 머리 색(--deep·--deep2·--mist)만 기록마다 다르다(2026-12-31 룡 「기록이라는 한 가지 통일성」). 시트 폼(.ftop .ftabs .fgrid .fm)은 룡 폼 그대로라 이 모양을 씌우지 않는다 */
