@@ -313,6 +313,18 @@ table.pv{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric
 .pv td.avg{color:var(--sub)}
 .ovl .ln .t b{color:var(--bad)}
 @media(max-width:1100px){.dc,.dc.s4,.dc.s8{grid-column:1/-1}.dc.s3{grid-column:span 6}}
+  /* 움직임(2026-12-31 룡, 건강 기록과 같은 것): 누르면 살짝 작아졌다 부드럽게 돌아온다 · 창은 올라오고 내려간다 · 튕기지 않는다. 폰에서 「애니메이션 줄이기」를 켠 사람에게는 안 나온다 */
+  :root { --mo: cubic-bezier(.32, .72, 0, 1); } html { -webkit-tap-highlight-color: transparent; }
+  @media (prefers-reduced-motion: no-preference) {
+    button, summary, a.btn { transition: scale .45s var(--mo), opacity .3s var(--mo), background-color .3s var(--mo), color .3s var(--mo), border-color .3s var(--mo); }
+    .tab, .tabs button, .seg button, .chip, .chips button, .opt, nav button { transition-property: scale, opacity; } /* 고르는 단추는 색이 바로 바뀐다: 글자와 바탕이 같이 서서히 바뀌면 중간에 글자가 안 보인다 */
+    .pr { scale: .95; transition-duration: .13s !important; } .main-btn.pr { scale: .98; } summary.pr, .link.pr { scale: 1; opacity: .5; }
+    @keyframes mofade { from { opacity: 0; } } @keyframes moup { from { transform: translateY(100%); } } @keyframes mopop { from { opacity: 0; scale: .94; } }
+    #v-rec.on { animation: moup .48s var(--mo); } body.quick #v-rec.on { animation: none; }
+    #dlg.on { animation: mofade .3s var(--mo); } #dlg.on form { animation: moup .48s var(--mo); } .pc #dlg.on form { animation-name: mopop; }
+    .am-bg { transition: opacity .3s var(--mo), display .3s allow-discrete; animation: mofade .25s var(--mo); } .am-bg[hidden] { opacity: 0; pointer-events: none; } .am { animation: mopop .38s var(--mo); }
+    #toast.on { animation: mofade .3s var(--mo); }
+  }
 </style>
 </head>
 <body>
@@ -421,6 +433,7 @@ async function meGet(){
   const who=token,m=await rpc('fin_me',{});if(who!==token)throw new Error('다시 로그인해 주세요.');me=m;
   const has=id=>(m.books||[]).some(b=>b.id===id);
   try{const c=JSON.parse(localStorage.getItem('fin_cache')||'null');if(c&&c.tok===token){c.me=m;Object.keys(c.qd).forEach(id=>{if(!has(id))delete c.qd[id]});localStorage.setItem('fin_cache',JSON.stringify(c))}}catch(x){}
+  for(const k in MON)for(const id in MON[k])if(!has(id))delete MON[k][id];   // 들고 있던 달에서도
   const gone=Object.keys(F.qd).filter(id=>!has(id));if(!gone.length)return;
   gone.forEach(id=>delete F.qd[id]);Object.keys(F.hist).forEach(k=>{if(!has(k.split('|')[0]))delete F.hist[k]});
   closeDlg();if(F.bk&&!(m.books||[]).some(b=>b.name===F.bk))startFlow();
@@ -459,18 +472,34 @@ const fail=(e,head)=>toast(errText(e,head),[],8000);
 const IN_APP=!!(window.Android||window.AndroidFin);
 const NO_SCOPE='기록하려면 관리자에게 「기록 권한(결제권)을 주세요」라고 말해 주세요.';
 
+// ── 움직임(건강 기록과 같은 것) ──
+const MO = 'cubic-bezier(.32, .72, 0, 1)', moOn = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const moGo = (e, k, ms) => (e?.animate && moOn() ? e.animate(k, { duration: ms, easing: MO, fill: 'backwards' }) : null);
+// 살짝 스쳐도 눌린 것이 보이게 0.13초는 눌린 모양을 지킨다
+document.addEventListener('pointerdown', (e) => {
+  const b = !e.button && moOn() && e.target.closest?.('button, summary, a.btn'); if (!b || b.disabled) return;
+  const at = Date.now(); b.classList.add('pr');
+  const up = () => { removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); setTimeout(() => b.classList.remove('pr'), Math.max(0, 130 - (Date.now() - at))); };
+  addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
+}, { capture: true, passive: true });
 /* 기록: 앱·위젯 똑같이 한 길, 한 화면에 하나씩 (2026-11-04 룡: 앱시트처럼 단순하게)
    지출|수입 → 금액 → 영역(결제권 있는 것만: 가정·청소·포멘토·그린주의·오레진·기업 공통) → 항목 → 메모 → 저장 */
 const F={bk:null,area:null,path:[],item:null,qd:{}};
 // 두 장부의 항목을 다 들고 있는다(영역이 장부를 가른다). 내역·손익은 위 가정|기업 토글의 장부(st.data)
 // 늦게 온 옛 답과 다른 달 답은 버린다. 달은 새 달 것을 다 받은 뒤에 바뀐다(2026-12-23: 화면은 1월인데 내용은 12월이던 일)
+// 달 바꾸기 0.1초(2026-12-31 룡): 받아 본 달은 앱이 켜져 있는 동안 들고 있다가 먼저 보이고, 새 것은 뒤에서 받아 바꾼다. 앞뒤 달은 미리 받아 둔다
+const MON={};
+function monGo(){const d=MON[st.want],bs=me.books||[];if(!d||!bs.every(b=>d[b.id]))return false;st.month=st.want;F.qd=Object.fromEntries(bs.map(b=>[b.id,d[b.id]]));st.data=F.qd[st.book]||Object.values(F.qd)[0];render();return true}
+async function aheadMon(){const who=token,[y,m]=st.month.split('-').map(Number),bs=me.books||[];
+  for(const d of[-1,1]){const k=ymd(new Date(y,m-1+d,1));if(MON[k]||k>today())continue;
+    try{const rs=await Promise.all(bs.map(b=>loadBook(k,b.id)));if(who!==token)return;MON[k]=Object.fromEntries(bs.map((b,i)=>[b.id,rs[i]]))}catch(e){return}}}
 async function loadAll(again){
   const bs=me.books||[],m=st.want||st.month,n=loadAll.n=(loadAll.n||0)+1,who=token;
   let rs;try{rs=await Promise.all(bs.map(b=>loadBook(m,b.id)))}   // 두 장부를 한꺼번에
   catch(e){if(e.moved&&!again)return loadAll(true);if(st.want===m)st.want=null;throw e}   // 볼 장부가 바뀌었으면 새 목록으로 한 번 더
   if(who!==token||n<(loadAll.ok||0)||m!==(st.want||st.month))return;
   loadAll.ok=n;st.month=m;st.want=null;F.qd={};
-  bs.forEach((b,k)=>F.qd[b.id]=rs[k]);
+  bs.forEach((b,k)=>F.qd[b.id]=rs[k]);MON[m]={...F.qd};
   if(st.month===today().slice(0,7)+'-01')cacheSet();
   if(!F.qd[st.book])st.book=(bs[0]||{}).id||null;   // 보던 장부가 안 보이게 바뀌었으면 남은 장부로
   st.data=F.qd[st.book]||Object.values(F.qd)[0];
@@ -948,6 +977,7 @@ function editFixed(bk,id){
 }
 function fxClick(e){
   const b=e.target.closest('button');if(!b)return false;const d=b.dataset;
+  if((d.give||d.put)&&st.want){toast('새 정보를 받는 중이에요. 잠시 뒤 다시 눌러 주세요',[],2500);return true}   // 지난번 내용만 보고 두 번 적지 않게(2026-12-31)
   if(d.give){payGive(d.give);return true}
   if(d.put){putSet(d.put);return true}
   if(d.fde){editFund(d.fde);return true}
@@ -962,7 +992,7 @@ function fxClick(e){
 function renderMonth(){
   const [y,m]=st.month.split('-').map(Number);
   document.querySelectorAll('[data-m]').forEach(el=>{el.innerHTML=`<button data-d="-1" aria-label="이전 달">‹</button><span>${y}년 ${m}월</span><button data-d="1" aria-label="다음 달">›</button>`;
-    el.onclick=async e=>{const d=Number(e.target.dataset.d);if(!d)return;const [wy,wm]=(st.want||st.month).split('-').map(Number);st.want=ymd(new Date(wy,wm-1+d,1));try{await load()}catch(x){if(token)fail(x,'불러오지 못했어요.')}}});
+    el.onclick=async e=>{const d=Number(e.target.dataset.d);if(!d)return;const [wy,wm]=(st.want||st.month).split('-').map(Number);st.want=ymd(new Date(wy,wm-1+d,1));const had=monGo();try{await load();aheadMon()}catch(x){if(!token)return;if(had)toast('새 정보를 못 받았어요. 지난번 것으로 보여요',[],3000);else fail(x,'불러오지 못했어요.')}}});
 }
 
 /* 내역 */
@@ -1377,10 +1407,11 @@ $('#books').onclick=async e=>{const b=e.target.dataset.b;if(!b||b===st.book)retu
 const viewTrail=[];   // 뒤로 가기용: 지나온 화면
 function show(v,back){
   if(!back&&st.view&&st.view!==v&&st.view!=='rec'){viewTrail.push(st.view);if(viewTrail.length>20)viewTrail.shift()}
-  if(v!=='rec')st.back=v;st.view=v;document.body.classList.toggle('vb',v==='bud');
+  const was=st.view;if(v!=='rec')st.back=v;st.view=v;document.body.classList.toggle('vb',v==='bud');
   document.querySelectorAll('.scroll').forEach(x=>x.scrollTop=0);   // 어느 창이든 열면 맨 위부터(2026-11-06 룡)
   document.querySelectorAll('main').forEach(m=>m.classList.toggle('on',m.id==='v-'+v));
   if(!QUICK&&me){$('#fab').hidden=v==='rec';$('#nav').hidden=v==='rec';$('#recClose').hidden=v!=='rec'}
+  if(was&&was!==v&&v!=='rec')for(const e of $('#v-'+v).children)moGo(e,[{opacity:0},{opacity:1}],320);
   renderAlert();
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
 }
@@ -1422,10 +1453,11 @@ async function enter(){
   try{await meGet();await loadAll()}catch(e){if(!token)return;if(!shown)throw e;toast('새 정보를 못 받았어요. 지난번 것으로 보여요',[],3000);return}
   if(!shown)setup();else{renderBooks();render()}
   if(me.must_change_pw)forcePw();
+  if(!QUICK)aheadMon();
 }
 function logout(){
   token=null;me=null;st.data=null;store.del();
-  F.qd={};F.hist={};F.pid=null;F.req=null;F.unsure=false;F.last=null;F.item=null;IM.list=null;IM.edit=null;WHO.d=null;WHO.say=null;WHO.keep={};st.book=null;st.want=null;st.amount='';st.view=null;st.back=null;viewTrail.length=0;$('#memo').value='';
+  for(const k in MON)delete MON[k];F.qd={};F.hist={};F.pid=null;F.req=null;F.unsure=false;F.last=null;F.item=null;IM.list=null;IM.edit=null;WHO.d=null;WHO.say=null;WHO.keep={};st.book=null;st.want=null;st.amount='';st.view=null;st.back=null;viewTrail.length=0;$('#memo').value='';
   clearTimeout(st.closeT);closeDlg();$('#toast').classList.remove('on');['#list','#bud','#dash','#flow','#crumb','#form','#imView','#whoView','#alert','#books','#myName','#amName'].forEach(x=>$(x).innerHTML='');
   $('#barTop').hidden=true;$('#nav').hidden=true;$('#fab').hidden=true;$('#alert').hidden=true;$('#amBg').hidden=true;unforcePw();
   document.querySelectorAll('main').forEach(m=>m.classList.remove('on'));
@@ -1637,6 +1669,15 @@ window.refresh=async()=>{
   if(!QUICK&&Date.now()-BORN>12*3600e3&&st.view!=='rec'&&$('#amBg').hidden&&!$('#dlg').classList.contains('on'))location.reload();
 };
 if(!IN_APP)document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.refresh()});
+// 받아 둔 화면으로 먼저 열었는데(sw.js) 새 화면이 와 있으면: 아직 안 만졌으면 바로, 만졌으면 화면을 떠난 뒤에 바꾼다(2026-12-31)
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  let used = false, fresh = false;
+  for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { used = true; }, { capture: true, passive: true });
+  const swap = () => { if (fresh && !(st.busy||BQ.n||st.view==='rec'||st.amount||!$('#amBg').hidden||$('#dlg').classList.contains('on')||document.activeElement?.matches('input,textarea'))) { fresh = false; location.reload(); } };
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.fresh) { fresh = true; if (!used && performance.now() < 8000) swap(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) swap(); });
+}
 </script>
 </body>
 </html>
