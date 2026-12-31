@@ -91,6 +91,18 @@ nav button.on{color:var(--main)}
 .f{display:grid;gap:4px;font-size:13px;color:var(--sub);margin-bottom:10px;text-align:left}
 .f input,.f select{font:inherit;color:var(--ink);padding:12px;border:1px solid var(--line);border-radius:14px;width:100%;background:#fff}
 a.am-item{color:inherit;text-decoration:none}
+/* 누가 보고 적나(2026-12-31 룡): 사람마다 카드 하나, 장부마다 안 보임·보기만·적기 */
+.wp{margin-top:10px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--bg);word-break:keep-all}
+.wp>b{display:block;font-size:16px}.wp small,.wnote{display:block;color:var(--sub);font-size:13px;line-height:1.45}
+.wp small{margin:10px 2px 5px}.wp>b+small{margin-top:4px}.wnote{margin:0 2px;word-break:keep-all}.wp small:last-child{margin-bottom:0}
+.wp .seg button{flex:1;padding:0 2px;min-height:42px;font-size:15px}
+.wa{display:flex;flex-wrap:wrap;gap:6px}.wa .chip{min-height:42px;padding:0 13px;color:var(--sub)}
+.wa .chip.on{background:var(--soft);border-color:var(--main);color:var(--main);font-weight:700}
+.wsay{display:flex;align-items:center;gap:8px;margin:10px 2px 0;font-size:14px;font-weight:600;color:var(--main)}.wsay.bad{color:var(--bad)}
+.wsay span{flex:1}.wsay button{min-height:40px;padding:0 10px;color:var(--sub);text-decoration:underline;white-space:nowrap}
+#whoView.wait .seg,#whoView.wait .wa{opacity:.55}
+/* 「보기만」인 장부: 적고 고치는 단추를 감춘다. 눌러 여는 줄은 안내가 나온다(서버도 막는다) */
+.ro .fadd,.ro [data-f],.ro [data-give],.ro [data-put],.ro #mkBud,.ro #newBud{display:none}
 /* 로그인 아래 도움말·앱으로 받기(2026-11-17 룡: 앱만 쓰는 사람이 혼자) */
 #auth .help{max-width:360px;margin:12px auto 0;font-size:14px;text-align:left}
 #auth details{max-width:360px;margin:12px auto 0;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 16px;text-align:left;font-size:14px}
@@ -318,10 +330,12 @@ table.pv{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric
     <div id="amSetView" hidden>
       <button type="button" class="am-back" id="amBack">‹ 처음으로</button>
       <button type="button" class="am-item" id="amItems"><span>항목 관리</span><small>더하기·이름 바꾸기·숨기기</small></button>
+      <button type="button" class="am-item" id="amWho" hidden><span>👥 누가 보고 적나</span><small>나에게만 보여요</small></button>
       <button type="button" class="am-item" id="amPw"><span>비밀번호 바꾸기</span><span class="am-go">›</span></button>
       <a class="am-item" id="amApp" href="app/faith-budget.apk" hidden><span>📱 앱으로 받기</span><small>안드로이드 · 받은 파일을 열어 설치</small></a>
     </div>
     <div id="imView" hidden></div>
+    <div id="whoView" hidden></div>
     <form id="pwForm" hidden>
       <button type="button" class="am-back" id="pwBack">‹ 설정으로</button>
       <p id="pwMust" style="font-size:14px;color:var(--sub)" hidden>처음 비밀번호예요. 나만 아는 새 비밀번호로 바꿔 주세요. 바꾼 비밀번호는 다른 사람이 알 수 없어요.</p>
@@ -396,9 +410,22 @@ async function rpc(fn,args){
   try{r=await fetch(API+fn,{method:'POST',signal:ac.signal,headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:token,...args})});t=await r.text()}
   catch(e){console.error(e);const x=new Error('인터넷이 끊겼어요. 연결을 보고 다시 눌러 주세요.');x.net=true;throw x}finally{clearTimeout(tm)}
   if(!r.ok){let m=t;try{m=JSON.parse(t).message}catch(e){}
-    if(m==='auth'){if(who===token)logout();throw new Error('다시 로그인해 주세요.')}
+    if(m==='auth'){
+      if(fn!=='fin_me'&&who===token){await meGet();throw Object.assign(new Error('볼 수 있는 장부가 바뀌었어요. 다시 해 주세요.'),{moved:true})}   // 로그인은 살아 있고 그 장부만 안 보이게 바뀜(2026-12-31). 로그인이 끝났으면 fin_me도 auth라 아래로 간다
+      if(who===token)logout();throw new Error('다시 로그인해 주세요.')}
     throw Object.assign(new Error(m),{unsure:r.status>=500})}   // 5xx = 저장됐는지 알 수 없다
   return t?JSON.parse(t):null;
+}
+// 내 계정(볼 장부·적을 곳)을 새로 받는다. 안 보이게 바뀐 장부는 화면과 폰에 저장해 둔 것에서 바로 지운다(2026-12-31 「누가 보고 적나」)
+async function meGet(){
+  const who=token,m=await rpc('fin_me',{});if(who!==token)throw new Error('다시 로그인해 주세요.');me=m;
+  const has=id=>(m.books||[]).some(b=>b.id===id);
+  try{const c=JSON.parse(localStorage.getItem('fin_cache')||'null');if(c&&c.tok===token){c.me=m;Object.keys(c.qd).forEach(id=>{if(!has(id))delete c.qd[id]});localStorage.setItem('fin_cache',JSON.stringify(c))}}catch(x){}
+  const gone=Object.keys(F.qd).filter(id=>!has(id));if(!gone.length)return;
+  gone.forEach(id=>delete F.qd[id]);Object.keys(F.hist).forEach(k=>{if(!has(k.split('|')[0]))delete F.hist[k]});
+  closeDlg();if(F.bk&&!(m.books||[]).some(b=>b.name===F.bk))startFlow();
+  if(!F.qd[st.book])st.book=((m.books||[])[0]||{}).id||null;
+  st.data=F.qd[st.book]||null;if(st.data){renderBooks();render()}else ['#list','#bud','#dash','#books'].forEach(x=>$(x).innerHTML='');
 }
 async function load(){await loadAll();if(st.data)render()}
 // 저장은 됐는데 새로 받기만 실패했을 때: 저장 실패로 말하지 않는다(다시 적어 두 줄이 되던 일, 2026-12-23)
@@ -437,14 +464,15 @@ const NO_SCOPE='기록하려면 관리자에게 「기록 권한(결제권)을 �
 const F={bk:null,area:null,path:[],item:null,qd:{}};
 // 두 장부의 항목을 다 들고 있는다(영역이 장부를 가른다). 내역·손익은 위 가정|기업 토글의 장부(st.data)
 // 늦게 온 옛 답과 다른 달 답은 버린다. 달은 새 달 것을 다 받은 뒤에 바뀐다(2026-12-23: 화면은 1월인데 내용은 12월이던 일)
-async function loadAll(){
+async function loadAll(again){
   const bs=me.books||[],m=st.want||st.month,n=loadAll.n=(loadAll.n||0)+1,who=token;
   let rs;try{rs=await Promise.all(bs.map(b=>loadBook(m,b.id)))}   // 두 장부를 한꺼번에
-  catch(e){if(st.want===m)st.want=null;throw e}
+  catch(e){if(e.moved&&!again)return loadAll(true);if(st.want===m)st.want=null;throw e}   // 볼 장부가 바뀌었으면 새 목록으로 한 번 더
   if(who!==token||n<(loadAll.ok||0)||m!==(st.want||st.month))return;
   loadAll.ok=n;st.month=m;st.want=null;F.qd={};
   bs.forEach((b,k)=>F.qd[b.id]=rs[k]);
   if(st.month===today().slice(0,7)+'-01')cacheSet();
+  if(!F.qd[st.book])st.book=(bs[0]||{}).id||null;   // 보던 장부가 안 보이게 바뀌었으면 남은 장부로
   st.data=F.qd[st.book]||Object.values(F.qd)[0];
 }
 // 숨긴 항목에 남은 그달 기록도 이름·합계에 들어가게 같이 든다(off = 새로 고를 때는 안 보임)
@@ -618,7 +646,8 @@ function cardHtml(){
    <div data-card="1" style="padding:0 12px 10px;font-size:13px;color:var(--sub)">그다음 ${lbl(1)} · ${won(due[ymKey(y,m+1)]||0)}</div></div>`;
 }
 function cardDlg(){
-  const c=st.data.card||{},num=v=>v?Number(v).toLocaleString('ko-KR'):'';
+  if(noRec())return;
+  const c=st.data.card||{},book=st.book,num=v=>v?Number(v).toLocaleString('ko-KR'):'';
   const per=D=>{if(!CARD_P[D])return'';const[y,m]=cardNext(D),[a,b]=cardPeriod(y,m,D);const f=x=>Number(x.slice(5,7))+'/'+Number(x.slice(8));return `다음 결제 ${m%12+1}/${D} = ${f(a)} ~ ${f(b)}에 쓴 것`};
   $('#form').innerHTML=`<h3 style="margin:0 0 4px">💳 카드값</h3>
    <label>결제일<select id="c-d"><option value="">모름</option>${Object.keys(CARD_P).map(d=>`<option value="${d}"${Number(d)===c.day?' selected':''}>${d}일</option>`).join('')}</select></label>
@@ -632,7 +661,7 @@ function cardDlg(){
     const D=Number($('#c-d').value)||null,a=Number($('#c-s').value.replace(/\D/g,''))||0;
     let pay=null;if(a&&D){if(a===Number(c.start)&&c.start_pay)pay=c.start_pay;else{const[y,m]=cardNext(D);pay=ymKey(y,m)+'-'+pad(D)}}
     if(a&&!D){toast('결제일을 골라 주세요',[],2000);return}
-    try{await rpc('fin_card_set',{p_book:st.book,p_day:D,p_start:a,p_start_pay:pay});closeDlg();await reload();toast('저장했습니다',[],1500)}catch(x){fail(x)}};
+    try{await rpc('fin_card_set',{p_book:book,p_day:D,p_start:a,p_start_pay:pay});closeDlg();await reload();toast('저장했습니다',[],1500)}catch(x){fail(x)}};
   $('#dlg').classList.add('on');
 }
 function renderCardPick(show){
@@ -681,7 +710,8 @@ $('#saveBtn').onclick=save;
 $('#fundPick').onclick=e=>{const b=e.target.closest('[data-fund]');if(!b)return;F.fund=b.dataset.fund||null;renderFlow()};
 $('#memo').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();save()}};
 async function save(){
-  const i=F.item,sc=scopeOf(F.area);if(!i||!sc||st.busy)return;
+  const i=F.item,sc=scopeOf(F.area);if(!i||st.busy)return;
+  if(!sc){toast(RO,[],4000);startFlow();return}   // 적는 사이 「보기만」으로 바뀜
   st.busy=true;$('#saveBtn').disabled=true;$('#saveBtn').textContent='저장 중…';
   const amount=Number(st.amount),memo=$('#memo').value.trim(),date=st.date,book=sc.book,pid=F.pid,card=F.bk==='가정'&&i.kind==='지출'&&F.card||null;
   try{
@@ -717,8 +747,14 @@ function fundsHtml(){
   return `<div class="fx fd"><h4 data-fd="1"><span>${st.fdOpen?'▾':'▸'} ${isCo()?'빚':'사역비·교육비·빚'}</span><small>이달 계획 ${won(fs.reduce((t,f)=>t+Number(f.monthly),0))} · 잔액 ${won(fs.reduce((t,f)=>t+Number(f.balance),0))}</small></h4>`+
    (st.fdOpen?fs.map(f=>`<div class="fr"><button class="fn" data-fde="${f.id}"><span>${esc(it(f.item_id).middle||'')} · ${esc(f.name)}</span><em>${f.due?'마감 '+esc(f.due)+' · ':''}이달 계획 ${won(f.monthly)} · 이달 낸 것 ${won(f.paid)}</em></button><b>${won(f.balance)}<em style="display:block;text-align:right">/ ${won(f.start)}</em></b></div>`).join('')+`<button class="fadd" data-fda="1">＋ 줄 추가</button>`:'')+'</div>';
 }
+// 보기만인 사람에게는 고치기 창 대신 적힌 것만 보여 준다
+function seeDlg(name,l){
+  $('#form').innerHTML=`<b>${esc(name)}</b>`+l.filter(x=>x[1]).map(([k,v])=>`<div class="acc"><small>${k}</small><span>${esc(v)}</span></div>`).join('')+'<div class="btns"><button type="button" id="f-c">닫기</button></div>';
+  $('#form').onsubmit=e=>e.preventDefault();$('#f-c').onclick=closeDlg;$('#dlg').classList.add('on');
+}
 function editFund(id){
   const d=st.data,f=id?(d.funds||[]).find(x=>x.id===id):null;
+  if(!canRec()){if(f)seeDlg(f.name,[['최종 납부일',f.due],['이자',f.interest],['지금 잔액 / 시작 금액',won(f.balance)+' / '+won(f.start)],['이달 계획',won(f.monthly)],['상환 계획 / 목적',f.plan]]);return}
   const its=d.items.filter(i=>i.kind==='지출'&&(!i.off||f&&i.id===f.item_id));
   const pre=f?f.item_id:(its.find(i=>i.middle===(isCo()?'빚갚기':'사역비'))||its[0]||{}).id;
   const num=v=>v?Number(v).toLocaleString('ko-KR'):'';
@@ -783,7 +819,7 @@ function giveHtml(){
     `<div class="fr${x.left?'':' ok'}"><span>${esc(x.i.middle)}<em> ${won(x.owe)} 중 ${won(x.paid)} 드림</em></span><b>${x.left?won(x.left):'다 드림'}</b>${x.left?`<button data-give="${x.i.id}">드렸어요</button>`:''}</div>`).join('')+'</div>';
 }
 function payGive(id){
-  const x=giveList().find(v=>v.i.id===id);if(!x)return;
+  const x=giveList().find(v=>v.i.id===id);if(!x||noRec(x.i.area||''))return;
   const key=newKey();$('#form').innerHTML=`<label>${esc(x.i.middle)} 드린 금액 (남은 것 ${won(x.left)})<input id="f-p" inputmode="numeric" value="${x.left}"></label>
    <div class="btns"><button type="button" id="f-c">닫기</button><button class="ok">드렸어요</button></div>`;
   $('#f-c').onclick=closeDlg;
@@ -816,7 +852,7 @@ function setHtml(){
     `<div class="fr${x.left?'':' ok'}"><span>${esc(x.memo)}<em> ${won(x.owe)} 중 ${won(x.put)} 넣음</em></span><b>${x.left?won(x.left):'다 넣음'}</b>${x.left?`<button data-put="${x.k}">넣었어요</button>`:''}</div>`).join('')+'</div>';
 }
 function putSet(k){
-  const x=setList().find(v=>v.k===k);if(!x)return;
+  const x=setList().find(v=>v.k===k);if(!x||noRec(x.i.area||''))return;
   const key=newKey();$('#form').innerHTML=`<label>${esc(x.memo)}에 넣은 금액 (남은 것 ${won(x.left)})<input id="f-p" inputmode="numeric" value="${x.left}"></label>
    <div class="btns"><button type="button" id="f-c">닫기</button><button class="ok">넣었어요</button></div>`;
   $('#f-c').onclick=closeDlg;
@@ -837,7 +873,7 @@ function dueHtml(){
 }
 async function payFixed(bk,id,amount){
   if(st.busy)return;
-  const d=F.qd[bk]||st.data,f=fixedOf(d).find(x=>x.id===id);if(!f)return;
+  const d=F.qd[bk]||st.data,f=fixedOf(d).find(x=>x.id===id);if(!f||noRec(areaOf(f.item_id)))return;
   amount=Number(amount||f.amt);
   if(!amount||(!Number(f.amount)&&amount===f.amt&&!payFixed.ok)){   // 금액이 정해지지 않은 것은 확인 창(예산대로 채워 둠)
     $('#form').innerHTML=`<label>${esc(f.name)} 낸 금액<input id="f-p" inputmode="numeric" value="${f.amt||''}" placeholder="금액"></label>
@@ -886,7 +922,8 @@ function finFixed(id){
 // 고정비 보기·고치기·추가·지우기. 위에 「어디로 내나」를 크게, 복사 버튼
 function editFixed(bk,id){
   const d=F.qd[bk]||st.data,f=id?fixedOf(d).find(x=>x.id===id):null;
-  const its=d.items.filter(i=>i.kind==='지출'&&(!i.off||f&&i.id===f.item_id));   // 고정비 설정은 장부 구성원 누구나(냈어요 기록만 영역 권한, 2026-11-06 룡)
+  if(!canRec()){if(f)seeDlg(f.name,[['내는 날',f.day?'매달 '+f.day+'일':'날짜 없음'],['금액',f.amt?won(f.amt):'낼 때 정해요'],['어디로 내나',f.account]]);return}
+  const its=d.items.filter(i=>i.kind==='지출'&&(!i.off||f&&i.id===f.item_id));   // 고정비 설정은 그 장부에 적을 수 있는 사람 누구나(냈어요 기록만 영역 권한, 2026-11-06 룡. 보기만은 못 고침, 2026-12-31)
   const groups={};its.forEach(i=>{const k=i.area||i.bucket;(groups[k]=groups[k]||[]).push(i)});
   $('#form').innerHTML=(f&&f.account?`<div class="acc"><small>어디로 내나</small><span id="accTxt">${esc(f.account)}</span><button type="button" id="f-cp">복사</button></div>`:'')+
    `<label>이름<input id="fx-n" value="${esc(f?f.name:'')}" placeholder="예: 전기(현대)"></label>
@@ -946,6 +983,7 @@ $('#list').onclick=e=>{if(e.target.closest('[data-card]')){cardDlg();return}if(f
 function closeDlg(){$('#dlg').classList.remove('on')}
 $('#dlg').onclick=e=>{if(e.target.id==='dlg')closeDlg()};
 function editEntry(en){
+  if(noRec(areaOf(en.item_id)))return;
   const groups={};items().filter(i=>!i.off||i.id===en.item_id).forEach(i=>{const k=i.kind+' · '+(i.area||i.bucket);(groups[k]=groups[k]||[]).push(i)});
   $('#form').innerHTML=`<label>금액<input id="f-a" inputmode="numeric" value="${en.amount}"></label>
    <label>날짜<input id="f-d" type="date" value="${en.date}"></label>
@@ -1138,6 +1176,7 @@ $('#bud').onclick=e=>{
 };
 // 예산 칸을 누르면 그 자리에서 고친다. 다른 곳을 누르거나 완료를 누르면 저장
 function editCell(b,i){
+  if(noRec(i.area||''))return;
   const why=whyNo(i),fs=(st.data.funds||[]).filter(f=>f.item_id===i.id);
   if(why){if(fs.length===1&&!i.off)editFund(fs[0].id);else{toast(why,[],3500);if(fs.length){st.fdOpen=true;if(!PC)st.sec='fund';renderBudget();const x=$('#bud .fx.fd');if(x)x.scrollIntoView({behavior:'smooth',block:'center'})}}return}
   const td=b.parentNode,month=st.month,book=st.book,old=Number(st.data.budgets[i.id]||0);
@@ -1157,6 +1196,10 @@ const calm=()=>{clearTimeout(calm.h);calm.h=setTimeout(()=>{if(held)calm();else 
 // 새 달을 받는 중에는 앞 달 칸이 아직 보인다. 그 칸을 열면 다른 달에 적히므로 막는다
 const moving=()=>{if(!st.want||st.want===st.month)return false;toast('달을 바꾸는 중이에요. 잠시 뒤 다시 눌러 주세요',[],2000);load().catch(x=>{if(token)fail(x,'불러오지 못했어요.')});return true};
 const canRec=area=>scopes().some(s=>s.book===st.book&&(area===undefined||s.area===area));
+// 적을 수 없는 곳이면 안내하고 true(2026-12-31 「보기만」)
+const RO='보기만 돼요. 고치려면 관리자에게 말해 주세요.';
+const noRec=area=>{if(canRec(area))return false;toast(RO,[],2500);return true};
+const areaOf=id=>(item(id)||{}).area||'';
 /* 예산 저장은 한 줄로 서서 하나씩 보낸다. c.v = 화면에 보일 값, c.ok = 서버에 있는 값.
    다 보낸 뒤, 실패가 있었거나 그새 옛 정보를 받는 중이었으면 서버 값을 새로 받는다 */
 const BQ={p:Promise.resolve(),n:0,bad:false,c:{}};
@@ -1215,6 +1258,7 @@ async function makeBudget(b){
   st.busy=false;if(st.data)renderBudget();
 }
 function editBudget(i){
+  if(noRec(i.area||''))return;
   // 비율 항목과 이달 계획이 있는 항목은 예산을 여기서 못 고친다. 우선순위는 어느 항목이든 고른다(2026-12-24)
   const no=whyNo(i);
   const old=Number(st.data.budgets[i.id]||0),month=st.month,book=st.book;   // 창을 연 때의 달·장부에 저장한다
@@ -1286,7 +1330,7 @@ async function renderDash(){
   const book=st.book,month=st.month,tok=renderDash.t=(renderDash.t||0)+1;
   if(!el.innerHTML)el.innerHTML='<p style="color:var(--sub);text-align:center;padding:40px">불러오는 중…</p>';
   const ms=monthsBack(month,12);
-  let ds;try{ds=await Promise.all(ms.map(m=>histOf(book,m)))}catch(e){el.innerHTML=`<p style="padding:40px;text-align:center;color:var(--sub)">${esc(errText(e,'불러오지 못했어요.'))}</p>`;return}
+  let ds;try{ds=await Promise.all(ms.map(m=>histOf(book,m)))}catch(e){if(tok!==renderDash.t)return;el.innerHTML=`<p style="padding:40px;text-align:center;color:var(--sub)">${esc(errText(e,'불러오지 못했어요.'))}</p>`;return}
   if(tok!==renderDash.t)return;
   const d=ds[ds.length-1],co=d.book==='기업',nums=ds.map(monthNums),n=nums[nums.length-1],p=nums[nums.length-2];
   const yr=month.slice(0,4),yIdx=ms.map((m,k)=>m.startsWith(yr)?k:-1).filter(k=>k>=0);
@@ -1323,7 +1367,7 @@ async function renderDash(){
 }
 $('#dash').onclick=e=>{const b=e.target.closest('[data-e]');if(b)editEntry(st.data.entries.find(x=>x.id===b.dataset.e))};
 
-function render(){renderDate();renderFlow();renderMonth();renderList();renderBudget();renderAlert();if(PC)renderDash();$('#nav3').textContent=isCo()?'손익':'예산안'}
+function render(){document.body.classList.toggle('ro',!canRec());renderDate();renderFlow();renderMonth();renderList();renderBudget();renderAlert();if(PC)renderDash();$('#nav3').textContent=isCo()?'손익':'예산안'}
 /* 장부 고르기: 두 장부가 있을 때만 보인다. 마지막에 본 장부를 기억한다 */
 function renderBooks(){
   const bs=me.books||[];const el=$('#books');el.hidden=bs.length<2;
@@ -1375,14 +1419,14 @@ function setup(){
 async function enter(){
   const c=cacheGet();let shown=false;
   if(c){me=c.me;F.qd=c.qd;setup();shown=true}
-  try{const m=await rpc('fin_me',{});me=m;await loadAll()}catch(e){if(!token)return;if(!shown)throw e;toast('새 정보를 못 받았어요. 지난번 것으로 보여요',[],3000);return}
+  try{await meGet();await loadAll()}catch(e){if(!token)return;if(!shown)throw e;toast('새 정보를 못 받았어요. 지난번 것으로 보여요',[],3000);return}
   if(!shown)setup();else{renderBooks();render()}
   if(me.must_change_pw)forcePw();
 }
 function logout(){
   token=null;me=null;st.data=null;store.del();
-  F.qd={};F.hist={};F.pid=null;F.req=null;F.unsure=false;F.last=null;F.item=null;IM.list=null;IM.edit=null;st.book=null;st.want=null;st.amount='';st.view=null;st.back=null;viewTrail.length=0;$('#memo').value='';
-  clearTimeout(st.closeT);closeDlg();$('#toast').classList.remove('on');['#list','#bud','#dash','#flow','#crumb','#form','#imView','#alert','#books','#myName','#amName'].forEach(x=>$(x).innerHTML='');
+  F.qd={};F.hist={};F.pid=null;F.req=null;F.unsure=false;F.last=null;F.item=null;IM.list=null;IM.edit=null;WHO.d=null;WHO.say=null;WHO.keep={};st.book=null;st.want=null;st.amount='';st.view=null;st.back=null;viewTrail.length=0;$('#memo').value='';
+  clearTimeout(st.closeT);closeDlg();$('#toast').classList.remove('on');['#list','#bud','#dash','#flow','#crumb','#form','#imView','#whoView','#alert','#books','#myName','#amName'].forEach(x=>$(x).innerHTML='');
   $('#barTop').hidden=true;$('#nav').hidden=true;$('#fab').hidden=true;$('#alert').hidden=true;$('#amBg').hidden=true;unforcePw();
   document.querySelectorAll('main').forEach(m=>m.classList.remove('on'));
   renderAuth();
@@ -1405,7 +1449,7 @@ function renderAuth(){
 /* ☰ 계정 창. 로그아웃은 이 앱의 모든 기기에서 나간다. 비밀번호를 바꾸면 계정이 같아 모든 기록에서 나간다 */
 /* 처음 비밀번호면 바꾸기 전에는 닫히지 않는다(업무·영성·건강 기록과 같음) */
 let pwForced=false;
-function amView(v){$('#amMain').hidden=v!=='main';$('#amSetView').hidden=v!=='set';$('#pwForm').hidden=v!=='pw';$('#imView').hidden=v!=='item'}
+function amView(v){$('#amMain').hidden=v!=='main';$('#amSetView').hidden=v!=='set';$('#pwForm').hidden=v!=='pw';$('#imView').hidden=v!=='item';$('#whoView').hidden=v!=='who'}
 // 앱으로 받기(폰 브라우저·PC에서만 보인다). 파일은 이 사이트의 app/faith-budget.apk(앱이 스스로 업데이트하는 그 파일)
 function appHelp(){return `<details><summary>📱 앱으로 받기 (안드로이드)</summary>
   <ol><li>아래 「앱 받기」를 눌러 파일을 받아요.</li><li>받은 파일을 열고 「설치」를 눌러요. 「이 출처 허용」이 나오면 켜요.</li><li>앱을 열고 같은 아이디로 들어와요.</li></ol>
@@ -1485,6 +1529,54 @@ $('#imView').onsubmit=e=>{e.preventDefault();const err=$('#imErr');err.textConte
     imDo('fin_item_save',{p_book:IM.book,p_id:null,p_kind:IM.kind,p_area:area,p_bucket:b,p_middle:m,p_detail:dt},'더했어요')}
   else imDo('fin_item_save',{p_book:IM.book,p_id:IM.edit,p_kind:null,p_area:null,p_bucket:null,p_middle:m,p_detail:dt},'바꿨어요');
 };
+/* 누가 보고 적나(2026-12-31 룡): 사람마다 장부를 안 보임·보기만·적기로. 룡에게만 보이고 서버도 룡만 받는다.
+   누르면 바로 저장하고 서버가 돌려준 지금 상태를 그린다. 룡 자신은 늘 모두 보고 적는다. 적을 곳을 다 끄면 「보기만」이 된다 */
+const WHO={d:null,err:'',busy:false,say:null,keep:{}};
+const W3={none:'안 보임',view:'보기만',write:'적기'};
+const whoAreas=(p,b)=>b.areas.filter(a=>p.can.some(c=>c.book===b.id&&c.area===a));
+const whoState=(p,b)=>!p.see.includes(b.id)?'none':whoAreas(p,b).length?'write':'view';
+async function whoLoad(){
+  const who=token;WHO.d=null;WHO.err='';WHO.say=null;whoRender();
+  try{const d=await rpc('fin_people',{});if(who!==token)return;WHO.d=d}catch(e){if(who!==token)return;WHO.err=errText(e,'불러오지 못했어요.')}
+  whoRender();
+}
+function whoRender(){
+  const el=$('#whoView'),d=WHO.d,at=el.contains(document.activeElement)&&document.activeElement.dataset.w;
+  let h='<button type="button" class="am-back" data-w="back">‹ 설정으로</button><p style="margin:4px 2px 4px;font-weight:700">누가 보고 적나</p>';
+  if(WHO.err)h+=`<p class="err">${esc(WHO.err)}</p><button type="button" class="main-btn" data-w="again">다시 불러오기</button>`;
+  else if(!d)h+='<p style="color:var(--sub)">불러오는 중…</p>';
+  else h+='<p class="wnote">누르면 바로 바뀌어요. 그 사람은 앱을 다시 열 때 바뀐 대로 보여요.</p>'+d.people.map((p,i)=>{
+    if(p.me)return `<div class="wp"><b>${esc(p.name)} (나)</b><small>늘 모두 보고 적어요</small></div>`;
+    const say=WHO.say&&WHO.say.p===p.id?WHO.say:null;
+    return `<div class="wp"><b>${esc(p.name)}</b>`+d.books.map((b,k)=>{const s=whoState(p,b),on=whoAreas(p,b);
+      return `<small>${esc(b.name)} 장부</small><div class="seg" role="group" aria-label="${esc(p.name)} ${esc(b.name)} 장부">${Object.keys(W3).map(v=>`<button type="button" data-w="${i}.${k}.${v}" class="${s===v?'on':''}" aria-pressed="${s===v}">${W3[v]}</button>`).join('')}</div>`
+        +(s==='write'&&b.areas.length>1?`<small>${esc(b.name)}에서 적을 수 있는 곳</small><div class="wa">${b.areas.map((a,n)=>`<button type="button" class="chip${on.includes(a)?' on':''}" data-w="${i}.${k}.${n}" aria-pressed="${on.includes(a)}">${esc(a||'공통')}</button>`).join('')}</div>`:'')}).join('')
+      +(p.see.some(x=>d.books.some(b=>b.id===x))?'':'<small>보이는 장부가 없어서 재정 기록에 들어올 수 없어요</small>')
+      +(say?`<p class="wsay${say.bad?' bad':''}" role="status"><span>${esc(say.t)}</span>${say.undo?'<button type="button" data-w="undo">되돌리기</button>':''}</p>`:'')+'</div>'}).join('')
+    +(d.people.length>1?'':'<p class="wnote" style="margin-top:12px">아직 다른 사람이 없어요.</p>')
+    +'<p class="wnote" style="margin-top:12px">새 사람은 업무 기록의 구성원 관리에서 더하면 여기에 떠요.</p>';
+  el.innerHTML=h;
+  if(at){const b=el.querySelector(`[data-w="${at}"]`);if(b)b.focus({preventScroll:true})}
+}
+async function whoSet(p,b,see,areas,back){
+  if(WHO.busy)return;WHO.busy=true;$('#whoView').classList.add('wait');
+  const who=token,was={see:p.see.includes(b.id),areas:whoAreas(p,b)};if(was.areas.length)WHO.keep[p.id+b.id]=was.areas;
+  try{const d=await rpc('fin_people_set',{p_member:p.id,p_book:b.id,p_see:see,p_areas:areas});if(who!==token)return;WHO.d=d;
+    const all=b.areas.length===1?'':areas.length===b.areas.length?' (모든 곳)':` (${b.areas.filter(a=>areas.includes(a)).map(a=>a||'공통').join('·')})`;
+    WHO.say={p:p.id,t:`${back?'되돌렸어요':'바꿨어요'}. ${b.name} 장부 ${!see?W3.none:areas.length?W3.write+all:W3.view}`,undo:back?null:{b:b.id,...was}}}
+  catch(e){if(who!==token)return;WHO.say={p:p.id,t:errText(e,'바꾸지 못했어요.'),bad:true};
+    try{const d=await rpc('fin_people',{});if(who!==token)return;WHO.d=d}catch(x){if(who!==token)return}}   // 답만 못 받았을 수 있어 지금 상태를 다시 본다
+  finally{WHO.busy=false;$('#whoView').classList.remove('wait')}
+  whoRender();
+}
+$('#whoView').onclick=e=>{const el=e.target.closest('[data-w]');if(!el||WHO.busy)return;const w=el.dataset.w;
+  if(w==='back'){amView('set');return}
+  if(w==='again'){whoLoad();return}
+  if(w==='undo'){const s=WHO.say,p=WHO.d.people.find(x=>x.id===s.p),b=WHO.d.books.find(x=>x.id===s.undo.b);if(p&&b)whoSet(p,b,s.undo.see,s.undo.areas,true);return}
+  const [i,k,v]=w.split('.'),p=WHO.d.people[i],b=WHO.d.books[k];if(!p||!b)return;
+  if(v in W3){if(whoState(p,b)===v)return;whoSet(p,b,v!=='none',v==='write'?WHO.keep[p.id+b.id]||b.areas:[]);return}   // 적기로 돌아오면 아까 고른 곳 그대로, 처음이면 모든 곳
+  const a=b.areas[v],on=whoAreas(p,b);whoSet(p,b,true,on.includes(a)?on.filter(x=>x!==a):[...on,a]);
+};
 function forcePw(){
   if(pwForced)return;pwForced=true;amView('pw');$('#pwForm').reset();$('#pwErr').textContent='';
   $('#amName').textContent=me.name+'님';$('#amClose').hidden=$('#pwBack').hidden=true;$('#pwMust').hidden=false;$('#amBg').hidden=false;
@@ -1498,7 +1590,7 @@ window.appBack=()=>{
   if(!$('#amBg').hidden){
     if(pwForced)return true;
     if(!$('#imView').hidden){if(IM.edit){IM.edit=null;imRender()}else amView('set')}
-    else if(!$('#pwForm').hidden)amView('set');else if(!$('#amSetView').hidden)amView('main');else $('#amBg').hidden=true;
+    else if(!$('#pwForm').hidden||!$('#whoView').hidden)amView('set');else if(!$('#amSetView').hidden)amView('main');else $('#amBg').hidden=true;
     return true;
   }
   if($('#dlg').classList.contains('on')){closeDlg();return true}
@@ -1515,7 +1607,8 @@ window.appBack=()=>{
   if(sc&&sc.scrollTop>200){sc.scrollTo({top:0,behavior:'smooth'});return true}
   return false;
 };
-$('#amSet').onclick=()=>amView('set');
+$('#amSet').onclick=()=>{$('#amWho').hidden=!me.owner;amView('set')};
+$('#amWho').onclick=()=>{amView('who');whoLoad()};
 $('#amItems').onclick=()=>{IM.edit=null;amView('item');imLoad()};
 $('#amBack').onclick=()=>amView('main');
 $('#pwBack').onclick=()=>amView('set');
@@ -1537,7 +1630,9 @@ $('#pwForm').onsubmit=async e=>{
 window.refresh=async()=>{
   if(!token||st.busy||start.on)return;if(!st.data){start();return}
   const was=st.day;rollDay();
-  try{await load()}catch(e){st.day=was;if(token)toast('새 정보를 못 받았어요. 지난번 것으로 보여요',[],3000);return}
+  const who=token;
+  // 계정도 새로 받는다: 룡이 「누가 보고 적나」에서 바꾼 것이 앱을 다시 볼 때 따라오게(2026-12-31)
+  try{await meGet();await load();if(who!==token)return;renderBooks()}catch(e){st.day=was;if(token)toast('새 정보를 못 받았어요. 지난번 것으로 보여요',[],3000);return}
   // 앱을 며칠 켜 두면 옛 화면이 그대로 남는다: 12시간이 지났고 아무것도 안 하는 중이면 화면째 새로 연다
   if(!QUICK&&Date.now()-BORN>12*3600e3&&st.view!=='rec'&&$('#amBg').hidden&&!$('#dlg').classList.contains('on'))location.reload();
 };
