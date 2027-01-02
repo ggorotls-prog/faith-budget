@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#065643">
+<meta name="theme-color" content="#b4e3c6">
 <title>재정 기록</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
@@ -13,7 +13,7 @@
 <style>
 /* 기록 앱 공통 바탕(브랜드 가이드 「기록 앱 화면」, 2026-11-11): 바탕·카드·글자·선·글꼴은 네 기록 앱이 같고, 포인트 색만 앱마다 다르다. */
 /* 머리 면·흰 알약·둥근 카드는 건강·영성 기록과 같은 뼈대, 머리 색(--deep·--deep2·--mist)만 기록마다 다르다(2026-12-31 룡 「기록이라는 한 가지 통일성」). 시트 폼(.ftop .ftabs .fgrid .fm)은 룡 폼 그대로라 이 모양을 씌우지 않는다 */
-:root{--deep:#065643;--deep2:#12715a;--mist:#b4d8cb;--bg:#f6f5f1;--card:#fff;--ink:#1f1f1d;--sub:#6b6a64;--line:#e4e2db;--main:#1f6f54;--soft:#e4f1eb;--in:#1b62b5;--insoft:#e3eefa;--bad:#c23b3b}
+:root{--deep:#b4e3c6;--deep2:#95cfac;--mist:#075936;--on:#00331b;--tab:#00331b;--bg:#f6f5f1;--card:#fff;--ink:#1f1f1d;--sub:#6b6a64;--line:#e4e2db;--main:#1f6f54;--soft:#e4f1eb;--in:#1b62b5;--insoft:#e3eefa;--bad:#c23b3b}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.4 "Pretendard Variable",Pretendard,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
@@ -75,9 +75,9 @@ nav button.on{color:var(--main)}
 .ln .t{display:flex;justify-content:space-between;gap:8px;font-size:15px}
 .ln .t em{font-style:normal;color:var(--sub);font-size:13px;white-space:nowrap}
 /* 계정 창: 업무·영성·건강 기록과 같은 모양 */
-.bar-top{display:flex;align-items:center;flex-wrap:wrap;gap:4px 0;padding:calc(6px + env(safe-area-inset-top)) 16px 4px;background:var(--deep);color:#fff}
+.bar-top{display:flex;align-items:center;flex-wrap:wrap;gap:4px 0;padding:calc(6px + env(safe-area-inset-top)) 16px 4px;background:var(--deep);color:var(--on)}
 .bar-top strong{font-size:21px;white-space:nowrap}
-#menuBtn{background:var(--deep2);color:#fff;border-radius:12px;min-height:40px;padding:0 12px;font-size:14px;font-weight:500;white-space:nowrap}
+#menuBtn{background:var(--deep2);color:var(--on);border-radius:12px;min-height:40px;padding:0 12px;font-size:14px;font-weight:500;white-space:nowrap}
 .am-bg{position:fixed;inset:0;z-index:15;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:16px}
 .am{max-height:100%;overflow-y:auto;width:100%;max-width:360px;background:var(--card);border-radius:24px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
 .am-head{display:flex;align-items:center;justify-content:space-between;margin:2px 2px 12px}
@@ -136,7 +136,7 @@ a.main-btn{display:block;text-align:center;text-decoration:none}
 #msg{padding:40px 24px;text-align:center;color:var(--sub)}
 /* 장부 고르기(가정|기업)와 기업 고정 경비 */
 #books{margin-left:12px;padding:3px;border-radius:14px;background:var(--deep2)}
-#books button{padding:8px 18px;font-size:17px;border-radius:11px;color:var(--mist)}#books button.on{background:#fff;color:var(--deep)}   /* 장부 고르기 크게(2026-11-06 룡) */
+#books button{padding:8px 18px;font-size:17px;border-radius:11px;color:var(--mist)}#books button.on{background:#fff;color:var(--tab)}   /* 장부 고르기 크게(2026-11-06 룡) */
 /* 앱 기록 = 오른쪽 아래 위 ＋ 수입 / 아래 − 지출 버튼(2026-11-06 룡). 누르면 기록 화면, 저장·✕면 돌아온다 */
 #fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;z-index:5}
 #fab button{width:58px;height:58px;border-radius:50%;color:#fff;font-size:30px;font-weight:700;line-height:1;box-shadow:0 4px 14px rgba(0,0,0,.22)}
@@ -154,13 +154,13 @@ a.main-btn{display:block;text-align:center;text-decoration:none}
 /* 폰·태블릿: 달 넘기는 줄과 적기의 윗줄까지 짙은 머리 한 면. 아래 탭은 그림과 글자, 고른 탭은 옅은 초록 */
 body:not(.pc) .month,body:not(.pc) .top{margin-top:-1px;background:var(--deep);border-radius:0 0 26px 26px}
 body:not(.pc) .month{padding:1px 16px 10px;color:var(--mist);font-size:17px;font-weight:600}
-body:not(.pc) .month button{min-width:48px;min-height:40px;padding:0;color:#fff}
+body:not(.pc) .month button{min-width:48px;min-height:40px;padding:0;color:var(--on)}
 body:not(.pc) .top{flex-wrap:wrap;padding:5px 16px 12px}
 body.quick:not(.pc) .top{margin-top:0;padding-top:10px}
 body:not(.pc) #kindSeg{background:var(--deep2);border-radius:14px}
 body:not(.pc) #kindSeg button{min-height:38px;border-radius:11px;white-space:nowrap}body:not(.pc) #kindSeg button:not(.on){color:var(--mist)}
-body:not(.pc) .date{background:var(--deep2);color:#fff}
-body:not(.pc) #recClose{min-width:40px;min-height:40px;margin-left:-8px;padding:0;color:#fff}
+body:not(.pc) .date{background:var(--deep2);color:var(--on)}
+body:not(.pc) #recClose{min-width:40px;min-height:40px;margin-left:-8px;padding:0;color:var(--on)}
 body:not(.pc) nav{gap:104px;padding:4px 8px calc(4px + env(safe-area-inset-bottom))}
 body:not(.pc) nav button{min-height:58px;padding:0;border-radius:14px;font-size:14px}body:not(.pc) nav button.on{background:var(--soft)}
 body:not(.pc) nav button::before{content:"";display:block;width:24px;height:24px;margin:0 auto 2px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
@@ -286,7 +286,7 @@ body.vb:not(.pc) #v-bud .scroll{padding-bottom:20px}
 .pc #barTop{order:-2;padding:10px 24px 8px}
 .pc #nav{order:-1;margin-top:-1px;border-top:0;background:var(--deep);justify-content:center;gap:4px;padding:1px 24px 10px}
 .pc #nav button{flex:none;min-height:40px;padding:0 24px;border-radius:12px;color:var(--mist)}
-.pc #nav button.on{background:#fff;color:var(--deep)}.pc #nav button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.pc #nav button.on{background:#fff;color:var(--tab)}.pc #nav button:focus-visible{outline:2px solid var(--on);outline-offset:2px}
 .pc main#v-rec,.pc main#v-list,.pc main#v-bud{width:100%;max-width:560px;margin:0 auto}
 .pc #toast{left:50%;right:auto;transform:translateX(-50%);width:min(560px,90vw);top:24px}
 .pc #dlg{align-items:center;justify-content:center}.pc #dlg form{max-width:480px;border-radius:24px}

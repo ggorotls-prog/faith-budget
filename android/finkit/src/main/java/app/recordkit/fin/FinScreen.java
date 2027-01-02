@@ -76,7 +76,7 @@ public abstract class FinScreen extends Activity {
         page.addView(strip, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0));
         page.addView(root, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(page);
-        paintTop(Color.parseColor("#065643")); // 화면이 뜨기 전 색
+        paintTop(Color.parseColor("#b4e3c6")); // 화면이 뜨기 전 색
 
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
