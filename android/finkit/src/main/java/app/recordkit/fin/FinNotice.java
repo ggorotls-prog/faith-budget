@@ -41,6 +41,8 @@ public class FinNotice extends NotificationListenerService {
         aliveAt = 0;
         alive(this, System.currentTimeMillis());
         FinAsk.clearStopped(this);
+        FinNight.arm(this);   // 폰을 다시 켜면 예약이 사라지므로 알림 읽기가 붙을 때마다 다시 건다
+        FinNight.tick(this);
     }
 
     @Override
@@ -82,6 +84,7 @@ public class FinNotice extends NotificationListenerService {
         try {
             String pkg = sbn.getPackageName();
             alive(this, System.currentTimeMillis());
+            FinNight.tick(this);
             if (pkg == null || pkg.equals(getPackageName())) return;
             if (!RPG.equals(getPackageName()) && enabledIn(this, RPG)) return;   // 두 앱이 같은 알림을 두 번 묻지 않게
             Notification n = sbn.getNotification();

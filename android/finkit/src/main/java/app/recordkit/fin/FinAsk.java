@@ -88,6 +88,7 @@ public class FinAsk extends BroadcastReceiver {
     static void done(Context c, long id) {
         FinPending.remove(c, id);
         cancel(c, id);
+        FinNight.clearIfDone(c);
         FinWidget.refresh(c);
     }
 
@@ -110,7 +111,11 @@ public class FinAsk extends BroadcastReceiver {
         if (SKIP.equals(a)) {
             long id = in.getLongExtra(FinQuick.EXTRA_PENDING, 0);
             if (id != 0) done(c, id);
+        } else if (FinNight.NIGHT.equals(a)) {
+            FinNight.tick(c);
+            FinNight.arm(c);
         } else if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) {
+            FinNight.arm(c);
             if (FinNotice.enabledIn(c, c.getPackageName())) {
                 try { NotificationListenerService.requestRebind(new ComponentName(c, FinNotice.class)); } catch (Exception ignored) {}
             }

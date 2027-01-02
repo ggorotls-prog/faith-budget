@@ -90,6 +90,21 @@ jobs:
             grep -a -q "5,600원 지출" noti.txt || { echo "「기록할까요?」 알림이 안 떴어요"; grep -a -n "faithbudget" noti.txt | head -20; exit 1; }
             if grep -a -q "9,900원" noti.txt && grep -a "9,900원" noti.txt | grep -a -q "지출\|수입"; then echo "광고 알림을 잡았어요"; exit 1; fi
             echo "기록할까요 알림 뜸"
+            # 밤 9시 「안 적은 것 ○개」(2027-01-02): 예약이 걸렸는지, 9시 전에는 안 뜨고 9시 뒤에 뜨는지
+            adb shell dumpsys alarm | grep -q "app.recordkit.fin.NIGHT" || { echo "밤 9시 예약이 없어요"; exit 1; }
+            adb root
+            sleep 5
+            adb wait-for-device
+            adb shell settings put global auto_time 0
+            adb shell "date $(date +%m%d)2050"
+            adb shell am broadcast -a app.recordkit.fin.NIGHT -n app.faithbudget/app.recordkit.fin.FinAsk
+            sleep 4
+            if adb shell dumpsys notification --noredact | grep -a -q "안 적은 것 1개"; then echo "9시 전에 떴어요"; exit 1; fi
+            adb shell "date $(date +%m%d)2101"
+            adb shell am broadcast -a app.recordkit.fin.NIGHT -n app.faithbudget/app.recordkit.fin.FinAsk
+            sleep 4
+            adb shell dumpsys notification --noredact | grep -a -q "안 적은 것 1개" || { echo "밤 9시 알림이 안 떴어요"; adb shell date; exit 1; }
+            echo "밤 9시 알림 뜸"
             # 알림을 눌렀을 때 열리는 창(안 적은 것이 채워진 빠른 기록 창)도 죽지 않는지
             adb logcat -c
             adb shell cmd statusbar expand-notifications
